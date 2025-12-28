@@ -335,7 +335,7 @@ void kernel_main(void) {
 ## Stage 6: Shell
 
 The shell (`zenith4_shell()`) provides the user interface:
-1. Displays prompt: `Z:\> `
+1. Displays a shell prompt (e.g. `# user@pc />`).
 2. Reads keyboard input
 3. Parses commands
 4. Executes built-in or loads ELF programs
@@ -378,7 +378,8 @@ for each vDrive:
     for each partition:
         if exists("/ModuOS/System64/mdsys.sqr"):
             boot_drive = this drive
-            mount to Z:
+            boot drive becomes current mount slot (used for `/...` paths)
+            also available via $/mnt/vDriveN/
 ```
 
 ## Debugging Boot Issues

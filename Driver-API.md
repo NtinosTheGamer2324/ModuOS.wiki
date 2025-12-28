@@ -2,6 +2,90 @@
 
 API for developing hardware drivers in ModuOS.
 
+## SQRM Third‑Party Driver SDK (Loadable Kernel Modules)
+
+ModuOS supports third‑party loadable kernel modules called **SQRM** modules. These are ELF64 `ET_DYN` shared-object style binaries (file extension `.sqrm`) that are loaded by the kernel module loader at boot.
+
+### Where modules live
+
+Modules are searched under:
+
+- `/ModuOS/System64/md/` (on the selected boot filesystem)
+
+On the ISO this corresponds to:
+
+- `targets/AMD64/iso/ModuOS/System64/md/`
+
+### Required symbols / entry points
+
+A valid module must export:
+
+1) A module descriptor symbol named `sqrm_module_desc`
+
+```c
+#include "sdk/sqrm_sdk.h"  // or "moduos/kernel/sqrm.h" in-tree
+
+SQRM_DEFINE_MODULE(SQRM_TYPE_USB, "hello");
+```
+
+2) An entry point:
+
+```c
+int sqrm_module_init(const sqrm_kernel_api_t *api);
+```
+
+The kernel passes a pointer to a **kernel API table** (`sqrm_kernel_api_t`) containing function pointers you can call (logging, driver registration, etc.). Always check ABI compatibility:
+
+```c
+if (!api || api->abi_version != SQRM_ABI_VERSION) return -1;
+```
+
+### Module types
+
+Common module types:
+
+- `SQRM_TYPE_FS` – filesystem drivers (example: `modules/ext2_sqrm.c`)
+- `SQRM_TYPE_AUDIO` – audio drivers (example: `modules/ac97_audio_sqrm.c`)
+- `SQRM_TYPE_USB` – USB class/device drivers
+
+### Building a `.sqrm`
+
+You can build third‑party modules out-of-tree using the SDK in `sdk/`.
+
+Minimal build flags (from `sdk/template_hello/build.sh`):
+
+```sh
+x86_64-elf-gcc -I sdk -ffreestanding -fPIC -mno-red-zone -nostdlib \
+  -Wl,-shared -Wl,-e,sqrm_module_init \
+  hello_sqrm.c -o hello.sqrm
+```
+
+Notes:
+- `-fPIC` is required.
+- `-mno-red-zone` is required for interrupt-safe kernel code.
+- The link must produce `ET_DYN` (`-shared`).
+- The entry point must be `sqrm_module_init`.
+
+### Installing / testing
+
+1) Copy your module into the ISO tree:
+
+- `targets/AMD64/iso/ModuOS/System64/md/<name>.sqrm`
+
+2) Rebuild the ISO.
+
+3) Boot and check COM logs for module loader output:
+
+- `[SQRM] Loading module: ...`
+
+### Examples
+
+- In-tree minimal module: `modules/hello_sqrm.c`
+- SDK template: `sdk/template_hello/hello_sqrm.c`
+- Filesystem module: `modules/ext2_sqrm.c`
+
+---
+
 ## Driver Structure
 
 ```c

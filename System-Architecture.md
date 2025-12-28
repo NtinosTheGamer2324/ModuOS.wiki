@@ -153,7 +153,7 @@ ZOMBIE → TERMINATED
 - **Purpose**: Abstract file system access
 
 **Architecture**:
-- **VFS Core** (`fs.c`): Mount table (A-Z), unified interface
+- **VFS Core** (`fs.c`): Mount slots + path resolution for `/...` and routing support for `$/...` (DevFS and mount views)
 - **FAT32** (`fs/DOS/FAT32/`): MS-DOS file system
 - **ISO9660** (`fs/ISOFS/`): CD-ROM file system
 - **File Descriptors** (`fd.c`): Per-process file handles

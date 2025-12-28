@@ -46,24 +46,26 @@ qemu-system-x86_64 \
 
 ### Memory Management
 ```
-Z:\> memtest
+# memtest
 ```
 
 ### File System
 ```
-Z:\> dir
-Z:\> cat /ModuOS/System64/mdsys.sqr
+# dir /
+# cat /ModuOS/System64/mdsys.sqr
+# dir $/mnt/vDrive0/
+# dir $/dev
 ```
 
 ### Process Management
 ```
-Z:\> ps
-Z:\> exec /Apps/sh.sqr
+# process_list
+# exec /Apps/sh.sqr
 ```
 
 ### System Information
 ```
-Z:\> zsfetch
+# zsfetch
 ```
 
 ## Log Files
@@ -89,27 +91,28 @@ Additional system logs:
 3. Select ModuOS
 4. Wait for shell prompt
 
-**Expected**: Shell prompt `Z:\>` appears
+**Expected**: Shell prompt appears (e.g. `# user@pc />`).
 
 ### Test 2: File Operations
 ```
-Z:\> dir
-Z:\> cat /ModuOS/System64/pcname.txt
+# dir /
+# cat /ModuOS/System64/pcname.txt
+# dir $/mnt/vDrive0/
 ```
 
 **Expected**: Files listed, content displayed
 
 ### Test 3: Applications
 ```
-Z:\> zsfetch
-Z:\> memtest
+# zsfetch
+# memtest
 ```
 
 **Expected**: Programs run without errors
 
 ### Test 4: Games
 ```
-Z:\> game
+# game
 ```
 
 **Expected**: Game menu appears
@@ -147,7 +150,7 @@ Measure time from GRUB to shell prompt.
 
 ### Memory Usage
 ```
-Z:\> zsfetch
+# zsfetch
 ```
 
 Check reported memory usage.

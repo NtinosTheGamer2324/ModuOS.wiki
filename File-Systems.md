@@ -1,6 +1,29 @@
 # File Systems
 
-ModuOS supports multiple file systems through a unified Virtual File System (VFS) layer with drive letter mounting (A-Z).
+## Paths and namespaces
+
+ModuOS uses the following path namespaces:
+
+- `/...` – real filesystem paths on the **currently selected mount** (boot drive by default)
+- `$/mnt/vDriveN/...` – explicit mount views (e.g. `$/mnt/vDrive0/`, `$/mnt/vDrive1/`)
+- `$/dev/...` – DevFS device nodes (e.g. `$/dev/input/kbd0`, `$/dev/graphics/video0`)
+
+Examples:
+
+```
+# dir /
+# dir $/mnt/vDrive0/
+# dir $/dev
+```
+
+
+ModuOS supports multiple file systems through a unified Virtual File System (VFS) layer.
+
+ModuOS uses two path namespaces:
+- **Real filesystem paths**: `/...` (resolved against the process' current mount slot; boot drive is selected by default)
+- **Virtual namespace router**: `$/...`
+  - `$/dev/...` maps to **DevFS** devices
+  - `$/mnt/...` exposes mount/slot views (implementation-defined)
 
 ## Overview
 
@@ -12,7 +35,7 @@ ModuOS supports multiple file systems through a unified Virtual File System (VFS
                  │
 ┌────────────────▼───────────────────────────────────┐
 │         Virtual File System (VFS)                  │
-│    - Mount table (A-Z slots)                      │
+|    - Mount slots (vDrive-backed)                  |
 │    - Unified file operations                       │
 │    - Path resolution                               │
 └────┬──────────────────────┬────────────────────────┘
@@ -36,7 +59,9 @@ ModuOS supports multiple file systems through a unified Virtual File System (VFS
 
 ### Mount Table
 
-ModuOS uses **drive letters** (A-Z) similar to DOS/Windows:
+Historically some docs referred to DOS-like drive letters. These do not exist in current ModuOS userland paths. In the current implementation, the kernel VFS stores mounts in **slots** (0..N), and each process has a **current_slot** used to resolve normal `/...` paths.
+
+Drive-letter style UIs may still exist in tools, but userland syscalls typically operate on `/...` (current slot) and `$/...` (virtual router).
 
 ```c
 typedef struct {
@@ -45,7 +70,7 @@ typedef struct {
     int valid;                // Is this mount valid?
 } fs_mount_t;
 
-static fs_mount_t mount_table[26];  // A-Z
+static fs_mount_t mount_table[FS_MAX_MOUNTS];  // mount slots
 ```
 
 ### Filesystem Types
@@ -182,7 +207,7 @@ typedef struct {
 // Initialize VFS
 void fs_init(void);
 
-// Mount a drive to slot (0-25 = A-Z)
+// Mount a drive to a slot (implementation-defined slot index)
 int fs_mount_drive(int drive_index, uint32_t partition_lba, fs_type_t type);
 
 // Unmount slot
@@ -197,11 +222,14 @@ void fs_list_mounts(void);
 
 **Example**:
 ```c
-// Mount drive 0 to A:
+// Mount examples (slots are implementation-defined)
 fs_mount_drive(0, 0, FS_TYPE_FAT32);
-
-// Mount CD-ROM to D:
 fs_mount_drive(1, 0, FS_TYPE_ISO9660);
+
+// User-facing paths are typically:
+// - /... (current slot)
+// - $/mnt/vDriveN/... (explicit mount view)
+
 ```
 
 ### File Operations
@@ -270,21 +298,23 @@ int fd_seek(int fd, uint32_t offset, int whence);
 
 ### Path Format
 
-**Absolute path**: `Z:/ModuOS/System64/mdsys.sqr`
-- Drive letter: `Z:`
-- Path separator: `/` or `\`
-- Case insensitive
+**Real filesystem absolute path**: `/ModuOS/System64/mdsys.sqr`
+- Resolved against the current mount slot (boot drive by default)
+- Path separator: `/`
+
+**Virtual namespace path**: `$/dev/input/kbd0`
+- Routed to DevFS
 
 **Relative path**: Not fully supported yet
 
 ### Path Parsing
 
 ```c
-// Parse "Z:/dir/file.txt"
-char drive_letter = path[0];        // 'Z'
-int slot = drive_letter - 'A';      // 25
-fs_mount_t *mount = fs_get_mount(slot);
-const char *file_path = &path[2];   // "/dir/file.txt"
+// Parse real filesystem path "\/dir/file.txt" (resolved against current slot)
+fs_mount_t *mount = fs_get_mount(current_slot);
+const char *file_path = path; // "/dir/file.txt"
+
+// Virtual namespace paths "$/..." are handled by a separate router layer.
 ```
 
 ## Next Steps

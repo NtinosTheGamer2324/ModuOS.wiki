@@ -29,7 +29,7 @@ Display file contents to console.
 
 **Example**:
 ```
-Z:\> cat /ModuOS/System64/pcname.txt
+# cat /ModuOS/System64/pcname.txt
 ModuOS-PC
 ```
 
@@ -40,7 +40,7 @@ Print text to console.
 
 **Example**:
 ```
-Z:\> echo Hello, World!
+# echo Hello, World!
 Hello, World!
 ```
 

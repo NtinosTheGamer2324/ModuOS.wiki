@@ -1,5 +1,21 @@
 # Quick Start Guide
 
+## Paths and namespaces
+
+Inside ModuOS, paths look like:
+
+- `/` – root of the currently selected mount (boot filesystem by default)
+- `$/mnt/vDrive0/` … `$/mnt/vDriveN/` – explicit per-drive mount views
+- `$/dev/` – DevFS devices
+
+Examples:
+
+```
+# dir /
+# dir $/mnt/vDrive0/
+# dir $/dev
+```
+
 Get ModuOS up and running in just a few minutes!
 
 ## Prerequisites
@@ -103,7 +119,7 @@ This script will:
 ModuOS v0.1
 Type 'help' for available commands
 
-Z:\> _
+# _
 ```
 
 ## Basic Commands

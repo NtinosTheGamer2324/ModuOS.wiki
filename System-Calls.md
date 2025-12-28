@@ -1,5 +1,31 @@
 # System Calls
 
+## Paths and namespaces
+
+Many syscalls accept filesystem paths.
+
+- `/...` – real filesystem paths on the **currently selected mount** (boot drive by default)
+- `$/mnt/vDriveN/...` – explicit mount views (e.g. `$/mnt/vDrive0/`, `$/mnt/vDrive1/`)
+- `$/dev/...` – DevFS device nodes (e.g. `$/dev/input/kbd0`, `$/dev/graphics/video0`)
+
+Examples:
+
+```
+# open("/ModuOS/System64/users.db", O_RDONLY, 0)
+# open("$/dev/input/kbd0", O_RDONLY, 0)
+```
+
+
+## Paths: `/...` vs `$/...`
+
+Many syscalls accept filesystem paths.
+
+- `/...` paths resolve against the **current filesystem slot** for the calling process (boot drive selected by default).
+- `$/...` paths resolve through the **virtual namespace router**:
+  - `$/dev/...` device nodes (DevFS)
+  - `$/mnt/...` mount views (implementation-defined)
+
+
 System calls provide the interface between user-space programs and the kernel.
 
 ## Overview

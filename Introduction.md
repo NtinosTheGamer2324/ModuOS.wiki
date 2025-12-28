@@ -34,7 +34,10 @@
 ### File Systems
 - **FAT32**: Full read support for MS-DOS compatible file systems
 - **ISO9660**: CD-ROM file system (read-only)
-- **VFS**: Virtual file system abstraction layer with mount points (A-Z)
+- **VFS**: Virtual file system abstraction layer
+  - `/...` paths resolve against the current mount slot
+  - `$/dev/...` is DevFS
+  - `$/mnt/vDriveN/...` exposes per-vDrive mount views
 
 ### Userland
 - **System Calls**: Unix-like syscall interface

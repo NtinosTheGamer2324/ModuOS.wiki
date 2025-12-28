@@ -1,5 +1,21 @@
 # Shell Commands
 
+## Paths and namespaces
+
+ModuOS uses the following path namespaces:
+
+- `/...` – real filesystem paths on the **currently selected mount** (boot drive by default)
+- `$/mnt/vDriveN/...` – explicit mount views (e.g. `$/mnt/vDrive0/`, `$/mnt/vDrive1/`)
+- `$/dev/...` – DevFS device nodes (e.g. `$/dev/input/kbd0`, `$/dev/graphics/video0`)
+
+Examples:
+
+```
+# dir /
+# dir $/mnt/vDrive0/
+# dir $/dev
+```
+
 ModuOS includes a built-in shell (Zenith4) with various commands and utilities.
 
 ## Built-in Shell Commands
@@ -11,9 +27,14 @@ List directory contents
 
 **Example**:
 ```
-Z:\> dir
-Z:\> dir /ModuOS/System64
+# dir
+# dir /ModuOS/System64
+# dir $/dev
 ```
+
+Notes:
+- `/...` paths are resolved against the currently selected filesystem slot (boot drive by default).
+- `$/...` paths are routed through the virtual namespace router (DevFS, mount views, etc.).
 
 ### cd
 Change current directory
@@ -22,8 +43,9 @@ Change current directory
 
 **Example**:
 ```
-Z:\> cd /ModuOS
-Z:\ModuOS> cd System64
+# cd /ModuOS
+# cd /ModuOS/System64
+# cd $/dev
 ```
 
 ### cat
@@ -33,7 +55,8 @@ Display file contents
 
 **Example**:
 ```
-Z:\> cat /ModuOS/System64/pcname.txt
+# cat /ModuOS/System64/pcname.txt
+# cat $/dev/input/kbd0
 ```
 
 ### echo
@@ -43,7 +66,7 @@ Print text to console
 
 **Example**:
 ```
-Z:\> echo Hello, ModuOS!
+# echo Hello, ModuOS!
 ```
 
 ### cls / clear
@@ -51,25 +74,25 @@ Clear the screen
 
 **Syntax**: `cls` or `clear`
 
-### mount
-Mount a drive to a letter
+### mount / mount views
 
-**Syntax**: `mount <drive> <letter>`
+ModuOS exposes mounted drives under the virtual namespace:
+- `$/mnt/vDrive0/`
+- `$/mnt/vDrive1/`
+- ...
 
-**Example**:
+If the `mount` command is present, it mounts/rescans drives (implementation-defined), but user navigation is typically done via `$/mnt/vDriveN/`.
+
+**Examples**:
 ```
-Z:\> mount 0 A
+# dir $/mnt/
+# dir $/mnt/vDrive0/
+# cd  $/mnt/vDrive0/
 ```
 
 ### umount
-Unmount a drive letter
 
-**Syntax**: `umount <letter>`
-
-**Example**:
-```
-Z:\> umount A
-```
+Unmount support is implementation-defined. In current builds, prefer the `$/mnt/vDriveN/` view for browsing mounts.
 
 ### drives
 List all available drives
@@ -112,7 +135,9 @@ Execute an ELF program
 
 **Example**:
 ```
-Z:\> exec /Apps/sh.sqr
+# exec /Apps/sh.sqr
+# exec /Apps/snakegfx.sqr &
+# jobs
 ```
 
 ### ps

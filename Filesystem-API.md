@@ -25,8 +25,12 @@ int fs_unmount(int handle);
 ### File Operations
 
 ```c
-int fs_read_file(int handle, const char *path, void *buffer, 
+int fs_read_file(int handle, const char *path, void *buffer,
                  size_t buffer_size, size_t *bytes_read);
+
+/* Note: filesystem drivers receive *real* filesystem paths like `/ModuOS/...`.
+ * The special `$/...` namespace router is handled at a higher layer (fd/devfs path routing).
+ */
 
 int fs_stat(int handle, const char *path, fs_file_info_t *info);
 

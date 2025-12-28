@@ -46,5 +46,6 @@ ModuOS includes drivers for essential hardware components.
 
 ## Next Steps
 
+- [Driver API](Driver-API.md) - includes SQRM third‑party module SDK
 - [Storage Drivers](Storage-Drivers.md) - Disk access
 - [PCI Subsystem](PCI-Subsystem.md) - Device discovery
