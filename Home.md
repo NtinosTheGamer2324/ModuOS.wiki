@@ -19,7 +19,9 @@ Welcome to the **ModuOS** documentation wiki! ModuOS is a hobby 64-bit operating
 - [System Calls](System-Calls.md) - Syscall interface and implementation
 
 ### Subsystems
-- [File Systems](File-Systems.md) - FAT32, ISO9660, and VFS layer
+- [File Systems](File-Systems.md) - FAT32, ISO9660, MDFS, and VFS layer
+- [MDFS](MDFS.md) - ModularFS (native FS)
+- [MDFS – How to Replicate / Port](MDFS-How-To-Replicate.md) - Implement MDFS elsewhere
 - [Device Drivers](Device-Drivers.md) - Hardware abstraction and drivers
 - [Storage Drivers](Storage-Drivers.md) - ATA, ATAPI, AHCI/SATA
 - [Graphics System](Graphics-System.md) - VGA text mode and VBE

@@ -19,6 +19,16 @@ Examples:
 
 ModuOS supports multiple file systems through a unified Virtual File System (VFS) layer.
 
+## MDFS (ModularFS)
+
+ModuOS also includes a native filesystem called **MDFS (ModularFS)**.
+
+- Read/write filesystem designed for ModuOS
+- EXT2-inspired metadata (inodes + bitmaps + inode table)
+- exFAT-inspired directories (entry sets + checksums)
+
+See: [MDFS](MDFS.md)
+
 ModuOS uses two path namespaces:
 - **Real filesystem paths**: `/...` (resolved against the process' current mount slot; boot drive is selected by default)
 - **Virtual namespace router**: `$/...`
