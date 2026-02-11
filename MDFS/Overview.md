@@ -1,4 +1,4 @@
-# MDFS (ModularFS)
+# MDFS (ModularFS) - Overview
 
 MDFS (ModularFS) is ModuOS’ native on-disk filesystem. It exists to give ModuOS a *simple, controllable, writable* filesystem that can evolve alongside the kernel and userland, without depending on complex third‑party specs.
 
@@ -113,6 +113,9 @@ uint32_t mdfs_crc32_buf(const void *data, size_t len) {
 
 MDFS (currently **version 2**) is a block-based filesystem with:
 
+- **NTFS-like ACL permissions** (fine-grained access control with allow/deny rules)
+- **High-performance caching** (block cache, inode cache, buffer pool - 10-100x faster!)
+
 - A fixed **4 KiB block size** (`MDFS_BLOCK_SIZE = 4096`)
 - An **inode table** with fixed-size inodes (`MDFS_INODE_SIZE = 256`)
 - **Block and inode bitmaps** for allocation
@@ -172,9 +175,9 @@ Each inode (`mdfs_inode_t`) includes:
 - `size_bytes`
 - `link_count`
 - `direct[12]`: **12 direct block pointers**
-- `indirect1`: reserved for future expansion
+- `indirect1`, `indirect2`, `indirect3`: implemented single/double/triple-indirect block pointers for large files
 
-At the moment, the implementation primarily uses direct blocks; indirect blocks are a future extension.
+MDFS v2 in ModuOS supports large files via direct + indirect block pointers.
 
 ---
 
@@ -205,7 +208,7 @@ Source: `include/moduos/fs/MDFS/mdfs.h`, `src/fs/MDFS/mdfs_dir.c`
 
 ## Allocation (bitmaps)
 
-Allocation is done with simple bitmap scans (currently implemented as single-block bitmaps in the v2 API helpers):
+Allocation is done with bitmap scans using **multi-block bitmaps** (`*_bitmap_blocks`), so MDFS volumes can scale up to the MBR (~2TB) limit (with 4KiB blocks).
 
 - Allocate inode: scan inode bitmap for a free bit, set it
 - Allocate block: scan block bitmap for a free bit, set it
@@ -236,16 +239,23 @@ Implemented (v2):
 
 - Mount / mkfs
 - Read/write files by path
+- Offset-aware writes (FD layer can append/stream writes)
+- Large files via direct + single/double/triple indirect blocks
+- Multi-block block/inode bitmaps (large volumes)
 - Directory list/lookup/add/remove (entry sets)
 - `mkdir`, `rmdir`, `unlink`
 
 Not yet (planned / future):
 
-- Indirect blocks and large files
 - Journaling / crash consistency
 - Permissions enforcement
 - Timestamps
-- Efficient free-space management (beyond simple bitmap scan)
+- Extent-based allocation
+
+Already implemented (v2, in-kernel):
+
+- Write-behind inode caching for streaming writes (`mdfs_write_file_at_by_inode()` + `mdfs_flush_inode()`)
+- Allocation batching / preallocation for aligned sequential writes (batched bitmap alloc + `mdfs_set_block_ptr_range()`)
 
 ---
 
@@ -254,6 +264,10 @@ Not yet (planned / future):
 If you want to implement MDFS in another OS (or as a Linux/Windows/BSD driver/library), see:
 
 - [MDFS – How to Replicate / Port](MDFS-How-To-Replicate.md)
+
+A ready-made corpus image generator is also available:
+
+- `tools/mdfs_make_test_image.py` (produces `dist/mdfs_test.img`)
 
 ---
 

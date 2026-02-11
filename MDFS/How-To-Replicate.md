@@ -195,7 +195,7 @@ Key fields:
 - `direct[12]`: block pointers
 - `indirect1`: reserved for future expansion
 
-Current implementation uses direct blocks.
+Current implementation supports direct blocks plus `indirect1/2/3` (single/double/triple-indirect).
 
 ---
 
@@ -213,7 +213,7 @@ MDFS uses EXT2-like bitmaps.
 - bitmap is at block `block_bitmap_start`
 - block `b` is free if bit `b` is 0
 
-> Note: ModuOS currently uses “simple bitmap scan” logic (see `mdfs_api.c`). A more complete implementation can support multiple bitmap blocks via `*_blocks`.
+> Note: ModuOS uses multi-block bitmap scanning via `block_bitmap_blocks` / `inode_bitmap_blocks` (see `mdfs_api.c`), allowing large volumes.
 
 ---
 
@@ -287,13 +287,18 @@ See ModuOS reference:
 2. Read inode to get `size_bytes` and direct blocks.
 3. Read blocks in order until you have `size_bytes`.
 
-Current ModuOS implementation reads using direct blocks only.
+Current ModuOS implementation reads using `direct[]` plus `indirect1/2/3` via the `mdfs_get_block_ptr()` helper (single/double/triple-indirect, EXT2-style).
 
 ---
 
 ## 8) Writing files (ModuOS behavior)
 
-ModuOS `mdfs_write_file_by_path()` does:
+ModuOS supports both whole-file overwrite and offset writes:
+
+- `mdfs_write_file_by_path()` (offset 0)
+- `mdfs_write_file_at_by_path()` (offset-aware, used by the FD layer)
+
+ModuOS `mdfs_write_file_at_by_path()` does:
 
 - resolves parent directory + basename
 - if file exists:
@@ -305,8 +310,10 @@ ModuOS `mdfs_write_file_by_path()` does:
 
 Important notes:
 
-- It does **not** currently free previously allocated blocks when truncating/overwriting a file with smaller contents.
-- It currently supports only the first 12 direct blocks.
+- `unlink`/`rmdir` do free previously allocated blocks (direct + indirect) in the current implementation.
+- Truncation/block-reclamation on overwrite is **partially implemented**:
+  - `mdfs_create_file_trunc(..., truncate=1, ...)` has a TODO to free blocks (so true truncation is not complete yet).
+  - Normal writes support `direct[]` + `indirect1/2/3` and include a fast sequential preallocation path (batched bitmap alloc + `mdfs_set_block_ptr_range()`).
 
 If you’re implementing a driver elsewhere, decide whether you want to match this behavior or implement full block reclamation.
 
@@ -374,4 +381,26 @@ And decide on crash-consistency strategy (MDFS is not journaled).
 - This doc describes **MDFS v2**.
 - If you change on-disk layout/record formats, bump `version` and update this doc.
 
-If you want, we can add a small test image generator (mkfs + sample files) so external implementations have a known-good corpus.
+A small test image generator is included so external implementations have a known-good corpus.
+
+### Known-good corpus generator
+
+Script:
+- `tools/mdfs_make_test_image.py`
+
+It creates an MBR-partitioned disk image with a single MDFS v2 partition and a few deterministic sample files.
+
+Run:
+
+```sh
+python tools/mdfs_make_test_image.py --size-mib 64 --out dist/mdfs_test.img
+```
+
+Sample contents:
+
+- `/test.txt` => `MDFS OK`\n
+- `/hello/world.txt` => `Hello from ModularFS (MDFS)!`\n
+- `/big.bin` => deterministic pattern (used for verifying reads)
+
+This image is intended for driver/FUSE/parser bring-up.
+
