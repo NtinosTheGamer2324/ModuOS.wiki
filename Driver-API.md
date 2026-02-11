@@ -2,7 +2,7 @@
 
 API for developing hardware drivers in ModuOS.
 
-## SQRM Third‑Party Driver SDK (Loadable Kernel Modules)
+## SQRM (SQRELFM) Third‑Party Driver SDK (Loadable Kernel Modules)
 
 ModuOS supports third‑party loadable kernel modules called **SQRM** modules. These are ELF64 `ET_DYN` shared-object style binaries (file extension `.sqrm`) that are loaded by the kernel module loader at boot.
 
@@ -25,7 +25,12 @@ A valid module must export:
 ```c
 #include "sdk/sqrm_sdk.h"  // or "moduos/kernel/sqrm.h" in-tree
 
+// ABI v1 descriptor (no dependencies)
 SQRM_DEFINE_MODULE(SQRM_TYPE_USB, "hello");
+
+// ABI v2 descriptor (dependencies + class/subclass)
+static const char * const deps[] = { "uhci" };
+SQRM_DEFINE_MODULE_V2(SQRM_TYPE_USB, "usb", 1, 0, 1, deps);
 ```
 
 2) An entry point:
@@ -46,7 +51,27 @@ Common module types:
 
 - `SQRM_TYPE_FS` – filesystem drivers (example: `modules/ext2_sqrm.c`)
 - `SQRM_TYPE_AUDIO` – audio drivers (example: `modules/ac97_audio_sqrm.c`)
-- `SQRM_TYPE_USB` – USB class/device drivers
+- `SQRM_TYPE_USB` – USB drivers (core, controllers, classes)
+- `SQRM_TYPE_GPU` – framebuffer GPU/display drivers (examples: QXL, VMSVGA, MD VGA Compatible Display Driver)
+- `SQRM_TYPE_NET` – network/NIC drivers (skeleton template: `sdk/template_net_skeleton/`)
+- `SQRM_TYPE_HID` – Human Interface Device drivers (keyboard/mouse/gamepads; often depends on USB)
+- `SQRM_TYPE_GENERIC` – generic modules (not bound to a specific subsystem)
+
+## Exporting APIs (SQRM Services)
+
+Some modules (notably NET/USB/HID) are most useful when they **export a service API** that the kernel or other modules can use.
+
+The kernel provides a small named service registry:
+
+- `api->sqrm_service_register("name", api_ptr, sizeof(*api_ptr))`
+- `api->sqrm_service_get("name", &size)`
+
+Conventions (current):
+- `"net"` exports `sqrm_net_api_v1_t`
+- `"usb"` exports `sqrm_usb_api_v1_t`
+- `"hid"` exports `sqrm_hid_api_v1_t`
+
+A skeleton module should export a stub API that returns `-ENOSYS` for unimplemented operations, so third-party drivers have a stable surface to build against.
 
 ### Building a `.sqrm`
 

@@ -29,7 +29,7 @@ Deep dive into specific subsystems.
 - **[File Systems](File-Systems.md)** - FAT32, ISO9660, and VFS layer
 - **[Device Drivers](Device-Drivers.md)** - Hardware abstraction and drivers
 - **[Storage Drivers](Storage-Drivers.md)** - ATA, ATAPI, AHCI/SATA
-- **[Graphics System](Graphics-System.md)** - VGA text mode and VBE
+- **[Graphics System](Graphics-System.md)** - VGA text mode and SQRM framebuffer GPU drivers (QXL/VMSVGA/MD-VGA)
 - **[Input System](Input-System.md)** - PS/2 keyboard and mouse
 - **[PCI Subsystem](PCI-Subsystem.md)** - Device enumeration and management
 
@@ -46,6 +46,7 @@ Using ModuOS as an end-user.
 
 - **[Shell Commands](Shell-Commands.md)** - Built-in and userland commands
 - **[Applications](Applications.md)** - Available applications and tools
+- **[SQR / SQRM / SQRL Formats](SQRELf-Formats.md)** - What .sqr/.sqrm/.sqrl mean (SQRELF)
 - **[Games](Games.md)** - Built-in games and controls
 
 ### 📚 API Reference

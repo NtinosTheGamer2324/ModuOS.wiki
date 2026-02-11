@@ -109,9 +109,14 @@ drivers/
 │   └── SATA/
 │       ├── AHCI.c         # AHCI controller
 │       └── SATA.c         # SATA driver
-├── graphics/              # Graphics drivers
+├── graphics/              # Built-in graphics drivers
 │   ├── VGA.c              # VGA text mode
-│   └── VBE.c              # VESA BIOS Extensions
+│   └── fb_console.c       # Framebuffer console (text on pixel framebuffer)
+
+modules/
+├── QXL/                    # QXL SQRM GPU driver
+├── VMSVGA/                 # VMware SVGA SQRM GPU driver
+└── md_vga_compatible_display_sqrm.c  # VGA-compatible SQRM GPU driver (fallback)
 ├── input/                 # Input drivers
 │   ├── input.c            # Input abstraction
 │   └── ps2/

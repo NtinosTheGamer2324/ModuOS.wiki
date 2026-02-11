@@ -167,7 +167,7 @@ kernel.iso/
 │   ├── System64/
 │   │   └── mdsys.sqr       # Kernel binary
 │   ├── bin/                # System binaries
-│   └── Modules/            # Kernel modules (future)
+│   └── Modules/            # Kernel modules (SQRM)
 └── Apps/                   # User applications
     ├── cat.sqr
     ├── echo.sqr

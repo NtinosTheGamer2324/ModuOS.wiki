@@ -1,6 +1,16 @@
 # Graphics System
 
-ModuOS currently uses VGA text mode for display output.
+ModuOS supports both **legacy VGA text mode** and **pixel framebuffer graphics**.
+
+The modern graphics path is based on a kernel framebuffer abstraction plus **SQRM GPU modules** (loadable drivers) that provide a framebuffer to the rest of the system.
+
+## Graphics Overview
+
+At a high level:
+
+- **Early boot / fallback**: VGA text mode (`0xB8000`)
+- **Graphics mode**: a linear framebuffer (LFB) provided by a GPU driver
+  - The framebuffer is consumed by the kernel graphics subsystem (2D drawing, console, UI)
 
 ## VGA Text Mode
 
@@ -66,40 +76,36 @@ void VGA_set_cursor(int x, int y);
 void VGA_get_cursor(int *x, int *y);
 ```
 
-### Usage Example
+## Framebuffer Graphics (SQRM GPU Modules)
 
-```c
-#include "moduos/drivers/graphics/VGA.h"
+ModuOS uses SQRM modules to provide graphics framebuffers at runtime.
 
-VGA_init();
-VGA_clear_screen();
-VGA_print("Hello, ModuOS!\n");
+### In-tree GPU SQRM modules
 
-// Print in color
-uint8_t red_on_black = 0x04;  // Red foreground
-VGA_print_color("Error message", red_on_black);
-```
+- **QXL GPU** (virtual GPU in QEMU/Spice)
+  - Source: `modules/QXL/src/qxl_gpu_sqrm.c`
+- **VMware SVGA / VMSVGA** (virtual GPU in VMware / some QEMU configs)
+  - Source: `modules/VMSVGA/vmsvga_gpu_sqrm.c`
+- **MD VGA Compatible Display Driver** (fallback VGA graphics; typically Mode 13h 320×200×8)
+  - Source: `modules/md_vga_compatible_display_sqrm.c`
 
-## VBE (VESA BIOS Extensions)
+### How GPU modules are chosen
 
-**Status**: Partial implementation
+GPU modules may **defer** to a more specific driver when they detect a known adapter. For example, the MD VGA compatible driver will defer when it detects QXL or VMSVGA so that those drivers can claim the device.
 
-**Purpose**: Support for higher resolution graphics modes
+### What a GPU module provides
 
-**Planned features**:
-- Framebuffer access
-- Multiple resolutions
-- Pixel-based graphics
+A GPU module registers a framebuffer descriptor with the kernel (width/height/pitch/bpp/address).
+Higher-level components (framebuffer console, 2D UI, apps) render to that framebuffer.
 
-## Future Graphics
+## VBE / VESA BIOS Extensions
 
-**Planned enhancements**:
-- **Framebuffer console**: Higher resolution text
-- **GUI framework**: Windows, buttons, etc.
-- **Hardware acceleration**: GPU support
-- **Modern drivers**: Intel/AMD/NVIDIA graphics
+VBE can be used as a generic firmware-provided way to set up a linear framebuffer, but it is **not the primary graphics driver path** in ModuOS now that SQRM GPU drivers exist.
+
+If/when a VBE-based driver exists, it should likely live as an **SQRM GPU module** that exposes the VBE linear framebuffer through the same framebuffer interface.
 
 ## Next Steps
 
 - [Device Drivers](Device-Drivers.md) - Driver overview
+- [Driver API](Driver-API.md) - SQRM module SDK
 - [System Architecture](System-Architecture.md) - Graphics in system design

@@ -175,7 +175,7 @@ Slot 25 (Z:) → Boot Drive
 
 **Graphics Drivers**:
 - **VGA** (`drivers/graphics/VGA.c`): Text mode 80x25
-- **VBE** (`drivers/graphics/VBE.c`): VESA BIOS Extensions
+- **SQRM GPU modules** (`modules/`): Framebuffer GPU drivers (QXL, VMSVGA, MD VGA Compatible Display Driver)
 
 **Input Drivers**:
 - **PS/2** (`drivers/input/ps2/`): Keyboard and mouse

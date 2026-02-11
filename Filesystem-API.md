@@ -107,4 +107,5 @@ switch (type) {
 ## Next Steps
 
 - [File Systems](File-Systems.md) - Filesystem overview
+- [MDFS](MDFS/Overview.md) - MDFS-specific documentation
 - [Storage Drivers](Storage-Drivers.md) - Storage access

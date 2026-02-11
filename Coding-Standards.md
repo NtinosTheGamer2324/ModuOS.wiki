@@ -5,6 +5,7 @@ Code style and conventions for ModuOS development.
 ## General Principles
 
 1. **Clarity over cleverness**: Write readable code
+   - Exception: in *safety-/correctness-critical* paths (fault handling, paging/memory management, IRQ/IDT setup, context switching, etc.), prioritize **correctness and robustness** even if the implementation is more complex or “clever”. Add comments/tests where possible (examples: `src/kernel/fault.c`, `src/kernel/memory/paging.c`, `src/arch/*/interrupts/*`).
 2. **Consistency**: Follow existing patterns
 3. **Documentation**: Comment complex logic
 4. **Simplicity**: Keep it simple when possible
@@ -72,9 +73,8 @@ typedef void (*irq_handler_t)(registers_t *regs);
 
 **Braces** (K&R style):
 ```c
-// Functions: brace on next line
-void function_name(int arg)
-{
+// Functions: brace on same line
+void function_name(int arg) {
     // code
 }
 
@@ -256,7 +256,11 @@ function_name:
 
 ## Header Files
 
-### Include Guards**:
+### Include Guards
+
+Either style is acceptable. Prefer consistency within a directory/module.
+
+**Traditional include guards**:
 ```c
 #ifndef FILENAME_H
 #define FILENAME_H
@@ -264,6 +268,14 @@ function_name:
 // Header content
 
 #endif // FILENAME_H
+```
+
+**`#pragma once`**:
+```c
+// FILENAME_H
+#pragma once
+
+// Header content
 ```
 
 ### Organization**:

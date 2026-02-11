@@ -73,6 +73,8 @@ System information display (similar to neofetch).
 
 ## Developing Applications
 
+> See also: [SQR / SQRM / SQRL Formats](SQRELf-Formats.md)
+
 ### ELF Format
 User programs must be in ELF64 format.
 

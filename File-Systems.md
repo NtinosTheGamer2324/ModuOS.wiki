@@ -27,7 +27,10 @@ ModuOS also includes a native filesystem called **MDFS (ModularFS)**.
 - EXT2-inspired metadata (inodes + bitmaps + inode table)
 - exFAT-inspired directories (entry sets + checksums)
 
-See: [MDFS](MDFS.md)
+See: [MDFS Documentation](MDFS/) for comprehensive documentation:
+- [MDFS Overview](MDFS/Overview.md) - Architecture and design
+- [ACL Permissions](MDFS/ACL-Permissions.md) - NTFS-like access control
+- [How to Replicate](MDFS/How-To-Replicate.md) - Porting guide
 
 ModuOS uses two path namespaces:
 - **Real filesystem paths**: `/...` (resolved against the process' current mount slot; boot drive is selected by default)

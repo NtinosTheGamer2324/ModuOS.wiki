@@ -11,14 +11,14 @@ ModuOS includes drivers for essential hardware components.
              │
 ┌────────────▼───────────────────────────┐
 │        Device Drivers                  │
-│  ┌──────────┐  ┌──────────┐           │
-│  │ Storage  │  │ Graphics │           │
-│  │ ATA/AHCI │  │   VGA    │           │
-│  └────┬─────┘  └────┬─────┘           │
-│  ┌────▼─────┐  ┌────▼─────┐           │
-│  │  Input   │  │  System  │           │
-│  │   PS/2   │  │ PCI/ACPI │           │
-│  └──────────┘  └──────────┘           │
+│  ┌──────────┐  ┌──────────┐            │
+│  │ Storage  │  │ Graphics │            │
+│  │ ATA/AHCI │  │   VGA    │            │
+│  └────┬─────┘  └────┬─────┘            │
+│  ┌────▼─────┐  ┌────▼─────┐            │
+│  │  Input   │  │  System  │            │
+│  │   PS/2   │  │ PCI/ACPI │            │
+│  └──────────┘  └──────────┘            │
 └────────────┬───────────────────────────┘
              │
       Hardware Access
@@ -33,7 +33,7 @@ ModuOS includes drivers for essential hardware components.
 
 ### Graphics Drivers
 - **VGA**: Text mode (80x25)
-- **VBE**: VESA BIOS Extensions
+- **SQRM GPU modules**: Framebuffer graphics drivers (examples: QXL, VMSVGA, MD VGA Compatible Display Driver)
 
 ### Input Drivers
 - **PS/2**: Keyboard and mouse
