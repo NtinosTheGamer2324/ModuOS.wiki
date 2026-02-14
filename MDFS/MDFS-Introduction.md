@@ -7,7 +7,7 @@ This directory contains comprehensive documentation for MDFS, the native filesys
 ### Core Documentation
 - [Overview](Overview.md) - MDFS architecture, features, and design
 - [ACL Permissions](ACL-Permissions.md) - NTFS-like access control lists
-- [Performance Issues](Performance-Issues.md) - ~~Known bottlenecks~~ **✅ FIXED!** (See root MDFS_PERFORMANCE_FIXES.md)
+- [Performance Issues](Performance-Issues.md) - ~~Known bottlenecks~~ **✅ FIXED!**
 - [How to Replicate](How-To-Replicate.md) - Implement MDFS in other systems
 
 ## Quick Links
