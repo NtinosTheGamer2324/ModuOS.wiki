@@ -6,6 +6,23 @@ MDFS (ModularFS) is ModuOS’ native on-disk filesystem. It exists to give ModuO
 
 ---
 
+## Version History
+
+### Version 3 (Current)
+- **Quadruple indirect pointers**: Added `indirect4` field to inodes
+- **Maximum file size**: Increased from 512 GB (v2) to **256 PB** (petabytes)
+- **Maximum volume size**: 75 EB (exabytes) - unchanged from v2
+- **Backwards compatibility**: v3 can mount and read v2 filesystems
+- **New filesystems**: mkfs creates v3 format by default
+
+### Version 2 (Legacy)
+- Triple indirect pointers (up to 512 GB files)
+- CRC32 checksums on superblocks and directory entries
+- ACL support
+- High-performance caching
+
+---
+
 ## What is MDFS?
 
 ## Reference code (copy/paste)
@@ -18,7 +35,7 @@ Copied from `include/moduos/fs/MDFS/mdfs.h`:
 
 ```c
 #define MDFS_MAGIC 0x5346444Du /* 'MDFS' little-endian */
-#define MDFS_VERSION 2
+#define MDFS_VERSION 3
 #define MDFS_BLOCK_SIZE 4096u
 
 #define MDFS_INODE_SIZE 256u
@@ -42,8 +59,11 @@ typedef struct __attribute__((packed)) {
     uint32_t link_count;
     uint32_t flags;
     uint64_t direct[MDFS_MAX_DIRECT];
-    uint64_t indirect1;
-    uint8_t  _pad[MDFS_INODE_SIZE - 2 - 2 - 4 - 4 - 8 - 4 - 4 - (8*MDFS_MAX_DIRECT) - 8];
+    uint64_t indirect1;   // single indirect
+    uint64_t indirect2;   // double indirect
+    uint64_t indirect3;   // triple indirect
+    uint64_t indirect4;   // quadruple indirect (v3 - supports up to 256 PB files)
+    uint8_t  _pad[MDFS_INODE_SIZE - 2 - 2 - 4 - 4 - 8 - 4 - 4 - (8*MDFS_MAX_DIRECT) - 8 - 8 - 8 - 8];
 } mdfs_inode_t;
 
 typedef struct __attribute__((packed)) {
@@ -111,7 +131,7 @@ uint32_t mdfs_crc32_buf(const void *data, size_t len) {
 ```
 
 
-MDFS (currently **version 2**) is a block-based filesystem with:
+MDFS (currently **version 3**) is a block-based filesystem with:
 
 - **NTFS-like ACL permissions** (fine-grained access control with allow/deny rules)
 - **High-performance caching** (block cache, inode cache, buffer pool - 10-100x faster!)
@@ -175,9 +195,23 @@ Each inode (`mdfs_inode_t`) includes:
 - `size_bytes`
 - `link_count`
 - `direct[12]`: **12 direct block pointers**
-- `indirect1`, `indirect2`, `indirect3`: implemented single/double/triple-indirect block pointers for large files
+- `indirect1`, `indirect2`, `indirect3`, `indirect4`: single/double/triple/quadruple-indirect block pointers for large files
 
-MDFS v2 in ModuOS supports large files via direct + indirect block pointers.
+MDFS v3 supports massive files via quadruple indirect pointers (up to 256 PB per file).
+
+### File Size Limits
+
+With 4KB blocks and 512 pointers per indirect block:
+
+| Pointer Type | Capacity | Max Size |
+|--------------|----------|----------|
+| Direct (12 blocks) | 12 × 4KB | 48 KB |
+| Single indirect | 512 × 4KB | 2 MB |
+| Double indirect | 512² × 4KB | 1 GB |
+| Triple indirect | 512³ × 4KB | 512 GB |
+| **Quadruple indirect (v3)** | **512⁴ × 4KB** | **256 PB** |
+
+Maximum volume size: **75 EB** (exabytes) - 2⁶⁴ blocks × 4KB
 
 ---
 
