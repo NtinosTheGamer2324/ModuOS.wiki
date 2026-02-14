@@ -16,10 +16,20 @@ MDFS (ModularFS) is ModuOS’ native on-disk filesystem. It exists to give ModuO
 - **New filesystems**: mkfs creates v3 format by default
 
 ### Version 2 (Legacy)
-- Triple indirect pointers (up to 512 GB files)
-- CRC32 checksums on superblocks and directory entries
-- ACL support
-- High-performance caching
+- **Triple indirect pointers**: Support for files up to 512 GB
+- **CRC32 checksums**: Added to superblocks and directory entries for data integrity
+- **ACL support**: Access Control Lists for fine-grained permissions
+- **High-performance caching**: Block and inode caching for improved performance
+- **Improved stability**: Better error handling and recovery
+
+### Version 1 (Historical)
+- **Initial release**: Basic filesystem functionality
+- **Double indirect pointers**: Support for files up to 1 GB
+- **Simple directory structure**: Flat directory entries with basic metadata
+- **No checksums**: Data integrity not guaranteed
+- **No ACL support**: Basic Unix permissions only (owner/group/other)
+- **Limited caching**: Minimal performance optimizations
+- **Deprecated**: Not supported by current kernel (use v2 or v3)
 
 ---
 
