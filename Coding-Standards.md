@@ -401,6 +401,69 @@ return p;
 }
 ```
 
+## Hardware Driver Guidelines
+
+### Interrupt Initialization Order
+
+**Critical**: Always install IRQ handlers **before** enabling hardware interrupts to prevent interrupt storms and system hangs.
+
+**Incorrect** (causes hangs on real hardware):
+```c
+void driver_init(device_t *dev) {
+    // Reset device
+    device_reset(dev);
+    
+    // Enable interrupts - WRONG! Handler not installed yet
+    dev->regs->int_enable = INT_ALL;
+    
+    // Install handler - TOO LATE!
+    irq_install_handler(dev->irq, driver_irq_handler);
+}
+```
+
+**Correct** (safe initialization):
+```c
+void driver_init(device_t *dev) {
+    // Reset device
+    device_reset(dev);
+    
+    // Clear any pending interrupts from BIOS/firmware
+    dev->regs->int_status = 0xFFFFFFFF;  // W1C
+    
+    // Disable interrupts during initialization
+    dev->regs->int_enable = 0;
+    
+    // Initialize device structures
+    setup_dma_buffers(dev);
+    setup_command_queues(dev);
+    
+    // Install IRQ handler FIRST
+    irq_install_handler(dev->irq, driver_irq_handler);
+    
+    // NOW it's safe to enable interrupts
+    dev->regs->int_status = 0xFFFFFFFF;  // Clear again
+    dev->regs->int_enable = INT_ALL;
+    
+    // Posted read to ensure write completes (prevents PCI write posting issues)
+    (void)dev->regs->int_enable;
+}
+```
+
+**Key Rules**:
+1. Clear and disable interrupts during device initialization
+2. Install IRQ handler **before** enabling any hardware interrupts
+3. Clear pending interrupt status **before** and **after** handler installation
+4. Use posted reads after critical register writes (prevents PCI write posting races)
+5. Ensure all data structures are initialized before interrupts can fire
+
+**Common Mistakes**:
+- Enabling global controller interrupts before all ports/channels are ready
+- Forgetting to clear stale interrupts left by BIOS/firmware
+- Not using posted reads after register writes on PCI devices
+- Enabling port/device-specific interrupts during probe/initialization
+
+This pattern prevents interrupt storms that cause hangs on VirtualBox, VMware, Bochs, and real hardware.
+
 ## Tools
 
 ### Code Formatting
