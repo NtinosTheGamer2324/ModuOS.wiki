@@ -20,6 +20,8 @@ N+12   | 2    | uint16   | Baseline position
 N+14   | 4    | uint32   | Number of glyphs
 ```
 
+**Note:** There are no padding bytes between baseline and glyph count - they are consecutive.
+
 ### Glyph Entry (repeated for each glyph)
 ```
 Offset | Size | Type     | Description

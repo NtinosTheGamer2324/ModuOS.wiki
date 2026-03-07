@@ -48,6 +48,7 @@ Using ModuOS as an end-user.
 - **[Applications](Applications.md)** - Available applications and tools
 - **[SQR / SQRM / SQRL Formats](SQRELf-Formats.md)** - What .sqr/.sqrm/.sqrl mean (SQRELF)
 - **[Games](Games.md)** - Built-in games and controls
+- **[Version History](Version-History.md)** - Every release from prototype to present
 
 ### 📚 API Reference
 Programming interfaces for kernel and user-space.
@@ -89,12 +90,12 @@ Programming interfaces for kernel and user-space.
 
 | Section | Status | Last Updated |
 |---------|--------|--------------|
-| Getting Started | ✅ Complete | 2024 |
-| Architecture | ✅ Complete | 2024 |
-| Subsystems | ✅ Complete | 2024 |
-| Development | ✅ Complete | 2024 |
-| User Guide | ✅ Complete | 2024 |
-| API Reference | ✅ Complete | 2024 |
+| Getting Started | ✅ Complete | 2025 |
+| Architecture | ✅ Complete | 2025 |
+| Subsystems | ✅ Complete | 2025 |
+| Development | ✅ Complete | 2025 |
+| User Guide | ✅ Complete | 2025 |
+| API Reference | ✅ Complete | 2025 |
 
 ## 🔗 External Resources
 
