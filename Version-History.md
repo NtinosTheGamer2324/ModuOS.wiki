@@ -61,13 +61,13 @@ Significant hardware support milestone:
 
 ---
 
-### ModuOS 0.5.0 · *Almond* `build13`
+### ModuOS 0.5.0 Experimental · *Almond* `build13`
 - Experimental **UEFI** boot path (work-in-progress)
 - Early, broken **USB** stack — groundwork only
 
 ---
 
-### ModuOS 0.5.5 · *BlueGlass* `build16`
+### ModuOS 0.5.5 Experimental · *BlueGlass* `build16`
 A major architectural leap:
 - **SQRM** loadable module runtime
 - **Ring 3 userland** — full kernel / user separation
@@ -75,7 +75,7 @@ A major architectural leap:
 
 ---
 
-### ModuOS 0.5.6 · *CreativeNod* `build23`
+### ModuOS 0.5.6 Experimental · *CreativeNod* `build23`
 The largest release to date. Almost every subsystem received significant work:
 
 | Area | What changed |
@@ -91,4 +91,14 @@ The largest release to date. Almost every subsystem received significant work:
 | **Networking** | Initial network stack and driver support |
 | **Userland** | Large collection of new applications and utilities |
 | **General** | Extensive bug fixes throughout |
+
+### ModuOS 0.6.0 · *FlyingBird* `build30`
+A consolidation and stabilization release with major kernel and platform refinements:
+- Reworked process management and scheduler behavior for reliable multitasking.
+- Hardened syscall and userland transition paths with a new `syscall64` entry and user trampoline.
+- Removed legacy USB controller stack and cleaned up USB class/driver headers for a more maintainable driver layer.
+- Streamlined ATA/vDrive storage support and updated `devfs` integration.
+- Pruned legacy network module backends and kept shared graphics module updates for QXL/VMSVGA.
+- Updated bootscripts and ISO packaging metadata for the current AMD64 target.
+- Standardized release documentation and version history for the `0.6.0` cycle.
 

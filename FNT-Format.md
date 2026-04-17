@@ -96,7 +96,7 @@ Use the custom FNT font editor (Python/tkinter GUI) to create fonts:
 
 ## Default Font Location
 
-ModuOS looks for fonts at: `/ModuOS/shared/usr/assets/fonts/Unicode.fnt`
+ModuOS looks for fonts at: `/ModuOS/shared/assets/fonts/Unicode.fnt`
 
 ## Advantages over PF2
 

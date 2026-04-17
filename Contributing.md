@@ -8,7 +8,7 @@ We welcome contributions to ModuOS! This guide will help you get started.
 
 ```bash
 # Fork on GitHub, then clone your fork
-git clone https://github.com/YOUR_USERNAME/ModuOS.git
+git clone https://github.com/NtinosTheGamer2324/ModuOS.git
 cd ModuOS
 git remote add upstream https://github.com/NtinosTheGamer2324/ModuOS.git
 ```
