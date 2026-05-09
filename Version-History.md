@@ -102,3 +102,5 @@ A consolidation and stabilization release with major kernel and platform refinem
 - Updated bootscripts and ISO packaging metadata for the current AMD64 target.
 - Standardized release documentation and version history for the `0.6.0` cycle.
 
+###  ModuOS 0.6.1 · *Squirrel* `build 10`
+This release was primarly focused on fixing the broken UserFS (IPC).
