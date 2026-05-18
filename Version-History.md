@@ -104,3 +104,6 @@ A consolidation and stabilization release with major kernel and platform refinem
 
 ###  ModuOS 0.6.1 · *Squirrel* `build 10`
 This release was primarly focused on fixing the broken UserFS (IPC).
+
+### ModuOS 0.6.2 · *Graphics* `build 4`
+This release is primarly focused on replacing the broken VIDEOCTL graphics path with the new MVC3 path.
