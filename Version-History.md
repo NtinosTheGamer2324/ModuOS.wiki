@@ -109,4 +109,4 @@ This release was primarly focused on fixing the broken UserFS (IPC).
 This release is primarly focused on replacing the broken VIDEOCTL graphics path with the new MVC3 path.
 
 ### ModuOS 0.6.3 · *Giati mpro* `build 9`
-This release is a bugfix release.
+This release is a bugfix release. and a New Networking Service (Experimental)
