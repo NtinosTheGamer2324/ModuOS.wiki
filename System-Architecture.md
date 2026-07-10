@@ -4,7 +4,7 @@ This document describes the high-level architecture and design of ModuOS.
 
 ## Architecture Overview
 
-ModuOS uses a **monolithic kernel** architecture where all core services and drivers run in kernel space (Ring 0). User applications run in user space (Ring 3) and communicate with the kernel through system calls.
+ModuOS uses a **hybrid kernel** architecture where drivers run in kernel space (Ring 0). User applications and services run in user space (Ring 3) and communicate with the kernel through system calls or DevFS.
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -175,7 +175,7 @@ Slot 25 (Z:) → Boot Drive
 
 **Graphics Drivers**:
 - **VGA** (`drivers/graphics/VGA.c`): Text mode 80x25
-- **SQRM GPU modules** (`modules/`): Framebuffer GPU drivers (QXL, VMSVGA, MD VGA Compatible Display Driver)
+- **SQRM GPU modules** (`modules/`): Framebuffer GPU drivers (QXL, VMSVGA, MB2GPU)
 
 **Input Drivers**:
 - **PS/2** (`drivers/input/ps2/`): Keyboard and mouse

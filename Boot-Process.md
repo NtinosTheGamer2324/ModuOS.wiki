@@ -11,7 +11,7 @@ ModuOS uses the **Multiboot2** boot protocol with **GRUB2** as the bootloader. T
 ```
 Power On → BIOS → GRUB2 → Multiboot2 → 
 Protected Mode (32-bit) → Long Mode (64-bit) → 
-Kernel Initialization → Shell
+Kernel Initialization → automan → system services and shell
 ```
 
 ## Stage 1: BIOS/UEFI
@@ -24,10 +24,18 @@ When the system powers on:
 
 ## Stage 2: GRUB2 Bootloader
 
-**Configuration**: `targets/AMD64/iso/boot/grub/grub.cfg`
+**Configuration**: `targets/AMD64/iso/ModuOS/System64/boot/grub/grub.cfg`
 
 ```
-menuentry "ModuOS" {
+menuentry "NTS/ModuOS" {
+    insmod ext2
+    insmod png
+    insmod multiboot2
+
+    # Ensure the payload is kept right before booting
+    set gfxpayload=keep
+
+    search --no-floppy --set=root --file /ModuOS/System64/mdsys.sqr
     multiboot2 /ModuOS/System64/mdsys.sqr
     boot
 }
