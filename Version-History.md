@@ -110,3 +110,8 @@ This release is primarly focused on replacing the broken VIDEOCTL graphics path 
 
 ### ModuOS 0.6.3 · *Giati mpro* `build 9`
 This release is a bugfix release. and a New Networking Service (Experimental)
+
+### ModuOS 0.6.4 · *LEGAL & FIXES* `build 27`
+This release was primarily a licensing and documentation cleanup rather than a major feature release. It added a contributor license agreement and updated the main project license text and contributor attribution files to make the repository’s legal footing clearer.
+
+It also reflects the broader worktree state that followed, including updates to graphics and display subsystems, kernel memory and syscall paths, filesystem and driver internals, and a large wave of userland application and library changes.
