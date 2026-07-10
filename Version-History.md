@@ -112,6 +112,11 @@ This release is primarly focused on replacing the broken VIDEOCTL graphics path 
 This release is a bugfix release. and a New Networking Service (Experimental)
 
 ### ModuOS 0.6.4 · *LEGAL & FIXES* `build 27`
-This release was primarily a licensing and documentation cleanup rather than a major feature release. It added a contributor license agreement and updated the main project license text and contributor attribution files to make the repository’s legal footing clearer.
+A major update introducing extensive improvements across kernel architecture, graphics, and userland:
 
-It also reflects the broader worktree state that followed, including updates to graphics and display subsystems, kernel memory and syscall paths, filesystem and driver internals, and a large wave of userland application and library changes.
+* **Kernel & Scheduling Refresh:** Refreshed memory paging, kernel heap (`kheap.c`), and process scheduler (`scheduler.c`). Updated low-level assembly paths for interrupt service routines (`isr.asm`) and syscall entries (`syscall64_entry.asm`).
+* **Graphics & Font Subsystem:** Refreshed MVC3, userland graphics (`libBlit`/`lib_gfx2d`), and FlareX. Replaced legacy font bitmaps with new `Terminus` and `Unicode` fonts. Added a suite of font compilers (BDF, TTF, PF2 to FNT format).
+* **NodDS Display Server:** Introduced the NodDS display/window server (`nodds.c`), client API (`nodds_client.h`), and demo clients.
+* **New Interactive Applications:** Added `paintgfx` (completely overhauled paint app), `imgview` (image viewer), `ilib_viewer` (interactive library viewer), `tvd_player` (video/TVD player), `maze2d` (game), and `screensaver`.
+* **Userland & Build Cleanup:** Cleaned up obsolete networking components (legacy `netctl` files) and redundant utilities. Added a proper `lsblk` implementation and packaging updates for userland (`pakman` / TPK archive format).
+* **Licensing & Governance:** Hardened the repository's legal status with a project-wide license update, a mandatory Contributor License Agreement (`LICENSES/CLA.md`), and a contributors registry (`LICENSES/CONTRIBUTORS.txt`).
