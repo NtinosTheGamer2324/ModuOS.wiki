@@ -16,13 +16,15 @@ compiler and linker, sqrpatcher only repacks the output.
 - **Always position independent** — no non-PIC images allowed, no exceptions
 - **O(log n) symbol resolution** for both imports and exports (sorted table + binary search)
 - **No PLT stubs, no text relocations** — every external reference goes through one
-  Import Address Table (IAT); the loader only ever fills in pointers, never patches code
+  Import Address Table (IAT), embedded directly in already-mapped segment memory; the
+  loader only ever fills in pointers, never patches code
 - **Flat-namespace symbol versioning** — ABI evolution without ELF's Verneed/Verdef graph
-- **No filesystem search paths** — imports name a module by ID, resolved through ModuOS's
-  module registry, not `RPATH`/`RUNPATH` string search
+- **No filesystem search paths for imports** — imports name a module by ID, resolved
+  through ModuOS's module registry, not `RPATH`/`RUNPATH` string search
 - **One TLS model** — no GD/LD/IE/LE split; ModuOS's loader always eagerly allocates TLS
 - **No base relocations at all** — since SQR is PIC-only, there is nothing to rebase
-  (this is the one thing SQR does that neither ELF *nor* PE do cleanly)
+- **Swappable interpreter, ELF-style** — a dynamically-linked image names its loader by
+  string, the same mechanism as `PT_INTERP`, so third-party toolchains can ship their own
 
 ## File Format
 
@@ -53,16 +55,22 @@ Offset | Size | Type     | Description
 0x48   | 8    | uint64   | Export table offset
 0x50   | 4    | uint32   | IAT slot count
 0x54   | 4    | uint32   | Reserved (must be 0)
-0x58   | 8    | uint64   | IAT offset
+0x58   | 8    | uint64   | IAT base — virtual address (relative to load base) of the
+       |      |          | first IAT slot; see "Import Address Table" below. NOT a
+       |      |          | file offset — the slots live inside a mapped segment.
 0x60   | 8    | uint64   | String table offset
 0x68   | 8    | uint64   | String table size
 0x70   | 8    | uint64   | TLS template offset (0 if no TLS)
 0x78   | 8    | uint64   | TLS template size
 0x80   | 8    | uint64   | Module init function offset (0 if none)
 0x88   | 8    | uint64   | Module fini function offset (0 if none)
+0x90   | 4    | uint32   | Interpreter string offset (into string table; 0 = none —
+       |      |          | statically linked, no imports to resolve, kernel runs the
+       |      |          | entry point directly)
+0x94   | 4    | uint32   | Reserved (must be 0)
 ```
 
-**Note:** Header is exactly 0x90 (144) bytes. There are no gaps other than the
+**Note:** Header is exactly 0x98 (152) bytes. There are no gaps other than the
 explicit reserved fields shown above.
 
 ### Segment Table Entry (repeated `Segment count` times)
@@ -88,7 +96,9 @@ Offset | Size | Type     | Description
 -------|------|----------|---------------------------------------------
 0x00   | 4    | uint32   | Module name offset (into string table)
 0x04   | 4    | uint32   | Symbol name offset (into string table)
-0x08   | 4    | uint32   | IAT slot index this import fills
+0x08   | 4    | uint32   | IAT slot index this import fills (see "Import Address
+       |      |          | Table" — this is an index into the GOT-backed region at
+       |      |          | IAT base, not a fresh standalone array)
 0x0C   | 4    | uint32   | Kind (0 = FUNC, 1 = DATA)
 0x10   | 4    | uint32   | Minimum version required (major:16 \| minor:16)
 0x14   | 4    | uint32   | Reserved (must be 0)
@@ -111,22 +121,56 @@ Offset | Size | Type     | Description
 
 ### Import Address Table (IAT)
 
-A flat array of `IAT slot count` × `uint64`, zero-initialized in the file. The loader
-fills each slot with the resolved address during load. All code that calls or reads an
-imported symbol does so through one indirect load from this table — there are no
-per-symbol trampolines and no code patching.
+**The IAT is not separate storage — it is the compiler's own GOT, left exactly where
+the linker placed it.** Code built `-fpic` already loads imported symbols through
+`mov reg, [rip+GOT_offset]`; that GOT slot lives inside one of the image's own RW
+segments (normally the data segment), at a fixed vaddr baked into the instruction at
+link time.
+
+`IAT base` (header offset 0x58) is the **virtual address, relative to load base**, of
+the first such slot. Each import's `IAT slot index` gives its offset from that base in
+8-byte units: `slot_vaddr = base + iat_base + (slot_index * 8)`. `IAT slot count` gives
+the number of consecutive 8-byte slots covered.
+
+Because these bytes already exist as part of the segment's copied data (zero, since the
+original ELF was never relocated), sqrpatcher does not allocate or write any separate
+file region for the IAT — `iat_base` simply points into a segment that's already being
+emitted. The loader resolves each import and writes the resolved address directly into
+mapped segment memory at `slot_vaddr` — no extra table, no code patching, and the
+`mov reg,[rip+GOT_offset]` instruction reads the correct value because `GOT_offset` and
+`slot_vaddr` are, by construction, the same address.
+
+This is why import IAT slot indices come from the ELF input's actual relocation
+offsets (`r_offset` of each `R_*_JUMP_SLOT`/`R_*_GLOB_DAT`), not from a freshly
+invented sequential counter — the index must match where the GOT slot really is.
 
 ### String Table
 
 A blob of NUL-terminated UTF-8 strings, referenced by byte offset from
-`String table offset`. Referenced only by `module_name_off` / `symbol_name_off` fields
-above.
+`String table offset`. Referenced by `module_name_off` / `symbol_name_off` fields above,
+and by the header's `Interpreter string offset`.
 
 ### TLS Template
 
 Raw bytes, `TLS template size` long, copied into a fresh block for each new thread.
 There is only one TLS model in SQR (equivalent to ELF's "initial exec") — the loader
 always allocates the block eagerly at thread creation.
+
+### Interpreter String
+
+If `Interpreter string offset` is non-zero, it names (as a NUL-terminated string in the
+string table) the SQR module that must load and link this image before it runs — the
+same role `PT_INTERP` plays in ELF. A module with imports but no interpreter string
+cannot be run directly by the kernel; a module with `Interpreter string offset == 0`
+is either statically self-contained or is itself an interpreter/loader.
+
+On exec, the kernel does not resolve imports itself: it reads this string, loads *that*
+module instead, and hands it the real target's path (plus load info) via an
+auxv-equivalent on the initial stack. The interpreter maps the real target and its
+dependencies, resolves every IAT slot as described above, then jumps directly to the
+target's entry point. ModuOS ships one interpreter, `ld-moduos.sqr`, as the default
+`sqrpatcher` writes into every dynamically-linked image — but the field is a string, not
+a hardcoded kernel constant, so a third-party toolchain can point at a different one.
 
 ## Constants
 
@@ -183,17 +227,20 @@ linked structure.
 
 ## Loader Algorithm
 
+Run by the interpreter (`ld-moduos.sqr`) in userspace, not by the kernel:
+
 ```c
-void *sqr_load(sqr_header_t *hdr, uintptr_t base) {
-    // 1. Map segments
+uintptr_t sqr_load(sqr_header_t *hdr, uintptr_t base) {
+    // 1. Map segments (mmap ANON per segment, copy file bytes in, zero the tail)
     for (each segment in hdr->seg_table)
         mmap(base + seg.vaddr, seg.memsz, seg.perms);
 
-    // 2. Resolve imports into the IAT
+    // 2. Resolve imports directly into GOT slots living inside the mapped segments
     for (each import in hdr->import_table) {
         module_t *mod = module_registry_lookup(import.module_name);
         uintptr_t addr = sqr_resolve_export(mod, import.symbol_name, import.min_version);
-        iat[import.iat_index] = addr;
+        uint64_t *slot = (uint64_t *)(base + hdr->iat_base + import.iat_slot_index * 8);
+        *slot = addr;
     }
 
     // 3. Publish exports for this module
@@ -205,17 +252,19 @@ void *sqr_load(sqr_header_t *hdr, uintptr_t base) {
     if (hdr->flags & SQR_FLAG_HAS_TLS) tls_register_template(hdr);
     if (hdr->init_offset) ((void(*)(uintptr_t))(base + hdr->init_offset))(base);
 
-    return (void *)(base + hdr->entry_offset);
+    return base + hdr->entry_offset;
 }
 ```
 
-No relocation-type switch statement, no arch-specific PLT stub codegen, no two-pass
-GOT/PLT bootstrap. Steps 2 and 3 are the only "linking" work the loader ever does.
+The interpreter calls this once for the real target and once (recursively) for every
+module it imports from, then jumps to the return value of the call on the target
+itself. No relocation-type switch statement, no arch-specific PLT stub codegen, no
+two-pass GOT/PLT bootstrap. Steps 2 and 3 are the only "linking" work ever done.
 
 ## sqrpatcher: ELF → SQR Conversion
 
 ```
-$ sqrpatcher input.elf -o output.sqr
+$ sqrpatcher input.elf -o output.sqr [--default-module libc] [--interp ld-moduos.sqr]
 ```
 
 1. **Verify PIC-ness.** Reject unless `e_type == ET_DYN`. Reject if any relocation in
@@ -225,22 +274,27 @@ $ sqrpatcher input.elf -o output.sqr
 2. **Segments.** Copy each `PT_LOAD` program header straight into a `sqr_segment`.
 3. **Imports/exports.** Walk `.dynsym`/`.dynstr`:
    - Undefined symbols referenced by `R_*_JUMP_SLOT`/`R_*_GLOB_DAT` → `sqr_import`
-     entries, each allocated a fresh IAT slot.
+     entries. Each import's IAT slot index is derived from that relocation's real
+     `r_offset` (relative to the lowest such offset, which becomes `iat_base`) — never
+     a freshly invented counter; see "Import Address Table" above.
    - Defined, globally visible symbols → `sqr_export` entries.
-4. **Rewrite GOT slots to IAT slots.** Because the input was built `-fpic`, call sites
-   already load through the GOT (`mov reg, [rip+GOT_offset]`) — this is a **data**
-   fixup (relabeling which table a GOT slot points into), not a **code** fixup. No
-   disassembly or instruction re-encoding is needed.
+4. **No GOT rewriting needed.** Because `iat_base`/slot indices are taken directly from
+   the existing GOT layout, the copied segment bytes and the import table already agree
+   on where every slot lives — there is no separate "move the GOT into an IAT" step.
 5. **TLS.** Copy `.tdata`/`.tbss` as the TLS template. Reject if any TLS relocation
    isn't General-Dynamic/Local-Dynamic-incompatible — require `-ftls-model=initial-exec`
    or `local-exec` on the input.
-6. **Emit.** Sort the export table (see O(log n) section), write header + tables +
+6. **Interpreter string.** If the image has any imports, write the interpreter name
+   (default `ld-moduos.sqr`, overridable via `--interp`) into the string table and set
+   `Interpreter string offset`. Statically-linked images (no imports) leave it 0.
+7. **Emit.** Sort the export table (see O(log n) section), write header + tables +
    string table + concatenated segment data.
 
 ## Advantages over ELF
 
 - **No text relocations, ever** — enforced at translation time, not just by convention
-- **No PLT stubs** — one IAT indirection replaces per-symbol trampoline code
+- **No PLT stubs** — one IAT indirection (reusing the GOT slot in place) replaces
+  per-symbol trampoline code
 - **No symbol versioning graph** — two integers instead of Verneed/Verdef
 - **No section/segment duality** — one table, not two parallel views of the same data
 - **No filesystem-path symbol search** — imports resolve against a module registry, not
@@ -248,6 +302,8 @@ $ sqrpatcher input.elf -o output.sqr
 - **One TLS model** instead of four (GD/LD/IE/LE)
 - **O(log n) symbol lookup**, guaranteed by a format flag, not dependent on which hash
   style (SysV vs GNU) the linker happened to emit
+- **Interpreter selection is one string field**, same power as `PT_INTERP` with none of
+  ELF's other baggage
 
 ## Advantages over PE
 
@@ -273,3 +329,5 @@ $ sqrpatcher input.elf -o output.sqr
 - sqrpatcher will refuse to convert any ELF input that isn't fully `-fpic`/`-pie` — this
   is intentional, not a bug, since it's the guarantee that makes the rest of the format
   simple.
+- The kernel never resolves imports itself and never hardcodes an interpreter path —
+  exec reads `Interpreter string offset` and loads whatever it names.
