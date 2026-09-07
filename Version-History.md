@@ -15,7 +15,7 @@ A chronological record of every ModuOS release, tracking architectural evolution
 
 | Era | Release | Codename | Build | Major Focus |
 | :--- | :--- | :--- | :--- | :--- |
-| **Current** | **ModuOS 0.6.5** | *NETWORKING IS COOL* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
+| **Current** | **ModuOS 0.6.5** | *The Awakening of the Squirrel* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
 | **0.6.x** | ModuOS 0.6.4 | *LEGAL & FIXES* | `build 27` | Kernel scheduler refresh, MVC3/NodDS display server, new font pipeline |
 | | ModuOS 0.6.3 | *Giati mpro* | `build 9` | Experimental networking service, stability bugfixes |
 | | ModuOS 0.6.2 | *Graphics* | `build 4` | Replaced legacy VIDEOCTL with MVC3 graphics pipeline |
@@ -37,7 +37,7 @@ A chronological record of every ModuOS release, tracking architectural evolution
 
 ## ModuOS 0.6.x Era
 
-### ModuOS 0.6.5 · *NETWORKING IS COOL* `build 93`
+### ModuOS 0.6.5 · *The Awakening of the Squirrel* `build 93`
 
 <p align="left">
   <img src="https://img.shields.io/badge/Release-0.6.5-007ec6?style=flat-square" alt="Version 0.6.5">
