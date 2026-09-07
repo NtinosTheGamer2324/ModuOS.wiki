@@ -1,117 +1,75 @@
 # Version History
 
-A chronological record of every ModuOS release, from the original prototype through to the current build.
+<p align="center">
+  <img src="https://img.shields.io/badge/Release-v0.6.5-007ec6?style=for-the-badge" alt="Latest Release">
+  <img src="https://img.shields.io/badge/Build-93-brightgreen?style=for-the-badge" alt="Current Build">
+  <img src="https://img.shields.io/badge/Architecture-AMD64-blueviolet?style=for-the-badge" alt="Architecture">
+  <img src="https://img.shields.io/badge/Status-Active%20Development-orange?style=for-the-badge" alt="Status">
+</p>
+
+A chronological record of every ModuOS release, tracking architectural evolution from the original bare-metal prototypes to the current multitasking, networked, modular operating system.
 
 ---
 
-## Pre-ModuOS Era
+## Milestone Overview
 
-### CoolOS *(Prototype)*
-The very first proof-of-concept. A bare-metal "Hello World" that established the toolchain and boot flow. No real functionality; purely exploratory.
-
----
-
-### DinOS 0.1 · *Glass*
-The first version worth calling an OS. Established the initial kernel structure and basic I/O primitives.
-
----
-
-### DinOS 0.2 · *Sleeping*
-Added PS/2 keyboard support — the first interactive input.
-
----
-
-### DinOS 0.3 · *Change*
-Introduced VGA with colour output, replacing the earlier monochrome text renderer.
-
----
-
-## ModuOS Era
-
-### ModuOS 0.3.5 · *ReWrite*
-A pivotal release. The OS was renamed to **ModuOS** and the core kernel was rewritten from scratch. Shipped with **Zenith 1**, the first interactive shell.
+| Era | Release | Codename | Build | Major Focus |
+| :--- | :--- | :--- | :--- | :--- |
+| **Current** | **ModuOS 0.6.5** | *NETWORKING IS COOL* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
+| **0.6.x** | ModuOS 0.6.4 | *LEGAL & FIXES* | `build 27` | Kernel scheduler refresh, MVC3/NodDS display server, new font pipeline |
+| | ModuOS 0.6.3 | *Giati mpro* | `build 9` | Experimental networking service, stability bugfixes |
+| | ModuOS 0.6.2 | *Graphics* | `build 4` | Replaced legacy VIDEOCTL with MVC3 graphics pipeline |
+| | ModuOS 0.6.1 | *Squirrel* | `build 10` | UserFS IPC virtual filesystem stabilization |
+| | ModuOS 0.6.0 | *FlyingBird* | `build 30` | Kernel syscall trampoline (`syscall64`), scheduler overhaul |
+| **0.5.x** | ModuOS 0.5.6 | *CreativeNod* | `build 23` | SQRM loadable runtime, Zenith 5.1 shell, Automanager |
+| | ModuOS 0.5.5 | *BlueGlass* | `build 16` | Ring 3 userland transition & kernel separation |
+| | ModuOS 0.5.0 | *Almond* | `build 13` | Experimental UEFI boot path, initial USB groundwork |
+| **0.4.x** | ModuOS 0.4.0 | *Nod* | `build 9` | AHCI/SATA storage driver, PCI bus enumeration, DevFS device tree |
+| **0.3.x** | ModuOS 0.3.9 | *Publik* | `build 7` | First public release, Zenith 4.1, early multitasking tests |
+| | ModuOS 0.3.8 | *I/O* | `build 5` | Zenith 3 shell, extended I/O subsystems |
+| | ModuOS 0.3.7 | *Cables* | — | Polling-based ATA persistent disk access |
+| | ModuOS 0.3.6 | *Solinas* | — | Zenith 2 shell update, expanded command set |
+| | ModuOS 0.3.5 | *ReWrite* | — | Rebranded to ModuOS; core kernel ground-up rewrite, Zenith 1 shell |
+| **Pre-ModuOS** | DinOS 0.1–0.3 | *Glass* / *Sleeping* / *Change* | — | Initial I/O primitives, PS/2 keyboard, color VGA renderer |
+| | CoolOS | *Prototype* | — | Initial bare-metal "Hello World" proof of concept |
 
 ---
 
-### ModuOS 0.3.6 · *Solinas*
-Shell update: **Zenith 2**. Expanded command set and improved usability.
+## ModuOS 0.6.x Era
+
+### ModuOS 0.6.5 · *NETWORKING IS COOL* `build 93`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.5-007ec6?style=flat-square" alt="Version 0.6.5">
+  <img src="https://img.shields.io/badge/Build-93-brightgreen?style=flat-square" alt="Build 93">
+  <img src="https://img.shields.io/badge/Milestone-Major-blueviolet?style=flat-square" alt="Milestone Major">
+  <img src="https://img.shields.io/badge/Subsystems-Network%20%7C%20WM%20%7C%20Audio%20%7C%20DRIVE%20%7C%20UMCS-informational?style=flat-square" alt="Subsystems">
+</p>
+
+> [!NOTE]
+> ModuOS 0.6.5 is a landmark release delivering a full networking stack, window management, audio architecture overhaul, multi-user identity management, hardware & CPU enhancements, and core SQRM driver infrastructure.
+
+| Subsystem | Changes and Additions |
+| :--- | :--- |
+| **Networking & TCP/IP** | Added the `netd` background daemon featuring DHCP client auto-configuration, ARP cache management, ICMP echo/ping, UDP communication, and full stop-and-wait TCP connections over shared memory (SHM) mailbox IPC. Added client utilities (`ping_client`, `http_client`, `dns_client`, `arp_test`, `icmp_test`, `net_test`). Fixed e1000 buffer sizing and stuck TX ring descriptor recovery. |
+| **Window Management** | Introduced the ModuOS Window Manager (`mdw`) with shared-memory composite rendering, titlebar controls, damage tracking, and demo client apps (`demo_welcome`, `demo_notes`, `mdw_test`). Added standalone graphical text editor `mdedit`. Added the new `gfxclock` graphical clock application. Enhanced NodGL with partial-rect presentation (`NodGL_PresentContextRect`). Fixed non-blocking keyboard input polling in `ntosiux_ttyman`. |
+| **Users & Security** | Added new UID syscalls and kernel infrastructure (`getuid`, `setuid`). Added user management applications (`userctl` service and `userctl_client`) with SHA-256 password hashing. Updated shell prompt to display `$` for standard users instead of `#`. Migrated startup services to userland `automan` and removed legacy kernel autostart. |
+| **Audio Architecture** | Replaced static tone-only AC97 driver with dynamic BDL interrupt-driven refills, introduced the `audiomanager` SQRM service (`$/dev/audio/aud0`), and added the `wavplay` userland PCM audio player. |
+| **SQRM & Storage** | Introduced `SQRM_TYPE_DRIVE` module class allowing third-party storage controllers to register block devices directly into the virtual drive subsystem (`VDRIVE_BACKEND_SQRM`). Added reference RAM disk driver (`ramdrive_sqrm`). Added Multiboot2 bootstrap support for loading kernel modules bundled in `initmod.tpk` prior to disk detection. Added new SQRM panic APIs, optional dependency resolution for SQRM V2 modules, and updated driver tutorial. Added SQRM RTC driver (`rtc_sqrm.c`) and userland `time` utility. |
+| **Hardware & CPU** | Enabled advanced CPU instruction sets (SSE, SSE2) at boot. Fixed x87 FPU state handling and resolved IRQ race conditions. Reimplemented clean APIC, IOAPIC, and LAPIC hardware interrupt controller architecture. Delegated USB device enumeration and addressing to `usbmaster_sqrm`, and laid groundwork for the modular `inputmanager` SQRM framework. |
+| **Kernel IPC & VFS** | Added POSIX-compliant shared memory (`sys_shm_open`, `sys_shm_unlink`, `sys_mmap` `MAP_SHARED`) with userland demos (`shm_demo_reader`, `shm_demo_writer`). Improved `mmap` syscalls and libc bindings. Added `devfs_invoke()`, vDrive readdir deduplication, and cwd-aware virtual path resolution across mount points. |
+| **Shaders & Tooling** | Defined the 64-bit Universal Micro Code Shader (UMCS) ISA with complete tooling suite: assembler (`wumcsc.py`), disassembler (`wumcsd.py`), validator (`wumcs-validate.py`), viewer (`umcs_viewer.py`), and SQRM GPU programmable shader dispatch hooks. Added experimental SINF (SineWave-based font) format. |
+| **Boot & Infrastructure** | Added live `--debug` / `--debug=med` bootarg switch in GRUB2, silencing kernel debug spam when debug mode is off. Updated `run.bat` QEMU parameters (GTK display, AC97 audio) and added `setup.bat` bootstrap script. |
 
 ---
-
-### ModuOS 0.3.7 · *Cables*
-Implemented polling-based **ATA** disk access — the first persistent storage support.
-
----
-
-### ModuOS 0.3.8 · *I/O* `build5`
-Shell update: **Zenith 3**. Broader I/O subsystem work and general stability improvements.
-
----
-
-### ModuOS 0.3.9 · *Publik* `build7`
-The **first publicly released version** of ModuOS. Shell update: **Zenith 4.1**. Early process experiments — the first steps toward multi-tasking.
-
----
-
-### ModuOS 0.4.0 · *Nod* `build9`
-Significant hardware support milestone:
-- **AHCI / SATA** storage driver
-- **PCI** device enumeration
-- **DevFS** — device-tree filesystem replacing legacy drive letters
-
----
-
-### ModuOS 0.5.0 Experimental · *Almond* `build13`
-- Experimental **UEFI** boot path (work-in-progress)
-- Early, broken **USB** stack — groundwork only
-
----
-
-### ModuOS 0.5.5 Experimental · *BlueGlass* `build16`
-A major architectural leap:
-- **SQRM** loadable module runtime
-- **Ring 3 userland** — full kernel / user separation
-- Large wave of bug fixes across the board
-
----
-
-### ModuOS 0.5.6 Experimental · *CreativeNod* `build23`
-The largest release to date. Almost every subsystem received significant work:
-
-| Area | What changed |
-|---|---|
-| **Shell** | Zenith 5 and Zenith 5.1 — two successive shell generations |
-| **SQRM** | New module types; service support |
-| **Automanager** | System service manager (analogous to systemd) |
-| **Storage** | AHCI/SATA fixes; interrupt-driven I/O replacing polling |
-| **USB** | Properly functional USB stack |
-| **UserFS** | IPC-style virtual filesystem for inter-process communication |
-| **NodGL API** | High-level userland graphics/event API |
-| **FlareX** | X11-inspired display server and window compositor |
-| **Networking** | Initial network stack and driver support |
-| **Userland** | Large collection of new applications and utilities |
-| **General** | Extensive bug fixes throughout |
-
-### ModuOS 0.6.0 · *FlyingBird* `build30`
-A consolidation and stabilization release with major kernel and platform refinements:
-- Reworked process management and scheduler behavior for reliable multitasking.
-- Hardened syscall and userland transition paths with a new `syscall64` entry and user trampoline.
-- Removed legacy USB controller stack and cleaned up USB class/driver headers for a more maintainable driver layer.
-- Streamlined ATA/vDrive storage support and updated `devfs` integration.
-- Pruned legacy network module backends and kept shared graphics module updates for QXL/VMSVGA.
-- Updated bootscripts and ISO packaging metadata for the current AMD64 target.
-- Standardized release documentation and version history for the `0.6.0` cycle.
-
-###  ModuOS 0.6.1 · *Squirrel* `build 10`
-This release was primarly focused on fixing the broken UserFS (IPC).
-
-### ModuOS 0.6.2 · *Graphics* `build 4`
-This release is primarly focused on replacing the broken VIDEOCTL graphics path with the new MVC3 path.
-
-### ModuOS 0.6.3 · *Giati mpro* `build 9`
-This release is a bugfix release. and a New Networking Service (Experimental)
 
 ### ModuOS 0.6.4 · *LEGAL & FIXES* `build 27`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.4-007ec6?style=flat-square" alt="Version 0.6.4">
+  <img src="https://img.shields.io/badge/Build-27-brightgreen?style=flat-square" alt="Build 27">
+</p>
+
 A major update introducing extensive improvements across kernel architecture, graphics, and userland:
 
 * **Kernel & Scheduling Refresh:** Refreshed memory paging, kernel heap (`kheap.c`), and process scheduler (`scheduler.c`). Updated low-level assembly paths for interrupt service routines (`isr.asm`) and syscall entries (`syscall64_entry.asm`).
@@ -121,15 +79,137 @@ A major update introducing extensive improvements across kernel architecture, gr
 * **Userland & Build Cleanup:** Cleaned up obsolete networking components (legacy `netctl` files) and redundant utilities. Added a proper `lsblk` implementation and packaging updates for userland (`pakman` / TPK archive format).
 * **Licensing & Governance:** Hardened the repository's legal status with a project-wide license update, a mandatory Contributor License Agreement (`LICENSES/CLA.md`), and a contributors registry (`LICENSES/CONTRIBUTORS.txt`).
 
-### ModuOS 0.6.5 · *NETWORKING IS COOL* `build 93`
-A massive release delivering a full networking stack, window management, audio subsystem overhaul, multi-user identity management, hardware & CPU enhancements, and core SQRM driver infrastructure:
+---
 
-* **Networking Stack & TCP/IP Daemon (`netd`):** Introduced the `netd` background daemon featuring DHCP client auto-configuration, ARP cache management, ICMP echo/ping, UDP communication, and full stop-and-wait TCP connections over shared memory (SHM) mailbox IPC. Added a complete suite of network client and diagnostic tools: `ping_client`, `http_client`, `dns_client`, `arp_test`, `icmp_test`, and `net_test`. Fixed e1000 buffer sizing and stuck TX ring descriptor recovery.
-* **Window Management (MDW) & Userland Applications:** Introduced the ModuOS Window Manager (`mdw`) with shared-memory composite rendering, titlebar controls, damage tracking, and demo client apps (`demo_welcome`, `demo_notes`, `mdw_test`). Added standalone graphical text editor `mdedit`. Added the new `gfxclock` graphical clock application. Enhanced NodGL with partial-rect presentation (`NodGL_PresentContextRect`). Fixed non-blocking keyboard input polling in `ntosiux_ttyman`.
-* **User Identity & Multi-User Management:** Added new UID syscalls and kernel infrastructure (`getuid`, `setuid`). Added user management applications (`userctl` service and `userctl_client`) with SHA-256 password hashing. Updated shell prompt to display `$` for standard users instead of `#`. Migrated startup services to userland `automan` and removed legacy kernel autostart.
-* **Audio Architecture & AC97 Overhaul:** Replaced static tone-only AC97 driver with dynamic BDL interrupt-driven refills, introduced the `audiomanager` SQRM service (`$/dev/audio/aud0`), and added the `wavplay` userland PCM audio player.
-* **SQRM Module Infrastructure & DRIVE Modules:** Introduced `SQRM_TYPE_DRIVE` module class allowing third-party storage controllers to register block devices directly into the virtual drive subsystem (`VDRIVE_BACKEND_SQRM`). Added reference RAM disk driver (`ramdrive_sqrm`). Added Multiboot2 bootstrap support for loading kernel modules bundled in `initmod.tpk` prior to disk detection. Added new SQRM panic APIs, optional dependency resolution for SQRM V2 modules, and updated driver tutorial. Added SQRM RTC driver (`rtc_sqrm.c`) and userland `time` utility.
-* **CPU & Hardware Interrupt Controllers:** Enabled advanced CPU instruction sets (SSE, SSE2) at boot. Fixed x87 FPU state handling and resolved IRQ race conditions. Reimplemented clean APIC, IOAPIC, and LAPIC hardware interrupt controller architecture. Delegated USB device enumeration and addressing to `usbmaster_sqrm`, and laid groundwork for the modular `inputmanager` SQRM framework.
-* **Kernel IPC & Filesystem Enhancements:** Added POSIX-compliant shared memory (`sys_shm_open`, `sys_shm_unlink`, `sys_mmap` `MAP_SHARED`) with userland demos (`shm_demo_reader`, `shm_demo_writer`). Improved `mmap` syscalls and libc bindings. Added `devfs_invoke()`, vDrive readdir deduplication, and cwd-aware virtual path resolution across mount points.
-* **Shader & Graphics Tooling:** Defined the 64-bit Universal Micro Code Shader (UMCS) ISA with complete tooling suite: assembler (`wumcsc.py`), disassembler (`wumcsd.py`), validator (`wumcs-validate.py`), viewer (`umcs_viewer.py`), and SQRM GPU programmable shader dispatch hooks. Added experimental SINF (SineWave-based font) format.
-* **Boot & Debug Infrastructure:** Added live `--debug` / `--debug=med` bootarg switch in GRUB2, silencing kernel debug spam when debug mode is off. Updated `run.bat` QEMU parameters (GTK display, AC97 audio) and added `setup.bat` bootstrap script.
+### ModuOS 0.6.3 · *Giati mpro* `build 9`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.3-007ec6?style=flat-square" alt="Version 0.6.3">
+  <img src="https://img.shields.io/badge/Build-9-brightgreen?style=flat-square" alt="Build 9">
+</p>
+
+This release was a stability and bugfix release, alongside an experimental new networking service.
+
+---
+
+### ModuOS 0.6.2 · *Graphics* `build 4`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.2-007ec6?style=flat-square" alt="Version 0.6.2">
+  <img src="https://img.shields.io/badge/Build-4-brightgreen?style=flat-square" alt="Build 4">
+</p>
+
+Replaced the broken `VIDEOCTL` graphics path with the new MVC3 hardware-accelerated pipeline.
+
+---
+
+### ModuOS 0.6.1 · *Squirrel* `build 10`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.1-007ec6?style=flat-square" alt="Version 0.6.1">
+  <img src="https://img.shields.io/badge/Build-10-brightgreen?style=flat-square" alt="Build 10">
+</p>
+
+Focused primarily on fixing and stabilizing UserFS (IPC).
+
+---
+
+### ModuOS 0.6.0 · *FlyingBird* `build 30`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.0-007ec6?style=flat-square" alt="Version 0.6.0">
+  <img src="https://img.shields.io/badge/Build-30-brightgreen?style=flat-square" alt="Build 30">
+</p>
+
+A consolidation and stabilization release with major kernel and platform refinements:
+- Reworked process management and scheduler behavior for reliable multitasking.
+- Hardened syscall and userland transition paths with a new `syscall64` entry and user trampoline.
+- Removed legacy USB controller stack and cleaned up USB class/driver headers for a more maintainable driver layer.
+- Streamlined ATA/vDrive storage support and updated `devfs` integration.
+- Pruned legacy network module backends and kept shared graphics module updates for QXL/VMSVGA.
+- Updated bootscripts and ISO packaging metadata for the current AMD64 target.
+
+---
+
+## ModuOS 0.4.x – 0.5.x Era
+
+### ModuOS 0.5.6 Experimental · *CreativeNod* `build 23`
+
+The largest release of the 0.5.x cycle. Almost every subsystem received significant work:
+
+| Area | What Changed |
+| :--- | :--- |
+| **Shell** | Zenith 5 and Zenith 5.1 — two successive shell generations |
+| **SQRM** | New module types; service registration and discovery support |
+| **Automanager** | System service manager (analogous to systemd) |
+| **Storage** | AHCI/SATA fixes; interrupt-driven I/O replacing polling |
+| **USB** | Properly functional USB stack |
+| **UserFS** | IPC-style virtual filesystem for inter-process communication |
+| **NodGL API** | High-level userland graphics/event API |
+| **FlareX** | X11-inspired display server and window compositor |
+| **Networking** | Initial network stack and driver support |
+| **Userland** | Large collection of new applications and utilities |
+
+---
+
+### ModuOS 0.5.5 Experimental · *BlueGlass* `build 16`
+A major architectural leap introducing the **SQRM** loadable module runtime and **Ring 3 userland** separation.
+
+---
+
+### ModuOS 0.5.0 Experimental · *Almond* `build 13`
+Experimental **UEFI** boot path and initial groundwork for the USB stack.
+
+---
+
+### ModuOS 0.4.0 · *Nod* `build 9`
+Hardware support milestone introducing AHCI/SATA storage, PCI bus enumeration, and DevFS device-tree filesystem.
+
+---
+
+## ModuOS 0.3.x Era
+
+### ModuOS 0.3.9 · *Publik* `build 7`
+The **first publicly released version** of ModuOS. Shipped with **Zenith 4.1** and early multitasking process experiments.
+
+---
+
+### ModuOS 0.3.8 · *I/O* `build 5`
+Shipped with **Zenith 3** shell. Broader I/O subsystem work and stability fixes.
+
+---
+
+### ModuOS 0.3.7 · *Cables*
+Implemented polling-based **ATA** disk access — the first persistent storage support.
+
+---
+
+### ModuOS 0.3.6 · *Solinas*
+Shipped with **Zenith 2** shell. Expanded command set and improved shell usability.
+
+---
+
+### ModuOS 0.3.5 · *ReWrite*
+A pivotal release: the OS was renamed to **ModuOS** and the core kernel was rewritten from scratch. Shipped with **Zenith 1**.
+
+---
+
+## Pre-ModuOS Era
+
+### DinOS 0.3 · *Change*
+Introduced VGA with colour output, replacing the earlier monochrome text renderer.
+
+---
+
+### DinOS 0.2 · *Sleeping*
+Added PS/2 keyboard support — the first interactive input.
+
+---
+
+### DinOS 0.1 · *Glass*
+The first version worth calling an OS. Established the initial kernel structure and basic I/O primitives.
+
+---
+
+### CoolOS *(Prototype)*
+The very first proof-of-concept. A bare-metal "Hello World" that established the toolchain and boot flow.
