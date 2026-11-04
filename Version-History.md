@@ -1,8 +1,8 @@
 # Version History
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v0.6.5-007ec6?style=for-the-badge" alt="Latest Release">
-  <img src="https://img.shields.io/badge/Build-93-brightgreen?style=for-the-badge" alt="Current Build">
+  <img src="https://img.shields.io/badge/Release-v0.6.6-007ec6?style=for-the-badge" alt="Latest Release">
+  <img src="https://img.shields.io/badge/Build-32-brightgreen?style=for-the-badge" alt="Current Build">
   <img src="https://img.shields.io/badge/Architecture-AMD64-blueviolet?style=for-the-badge" alt="Architecture">
   <img src="https://img.shields.io/badge/Status-Active%20Development-orange?style=for-the-badge" alt="Status">
 </p>
@@ -15,8 +15,9 @@ A chronological record of every ModuOS release, tracking architectural evolution
 
 | Era | Release | Codename | Build | Major Focus |
 | :--- | :--- | :--- | :--- | :--- |
-| **Current** | **ModuOS 0.6.5** | *The Awakening of the Squirrel* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
-| **0.6.x** | ModuOS 0.6.4 | *LEGAL & FIXES* | `build 27` | Kernel scheduler refresh, MVC3/NodDS display server, new font pipeline |
+| **Current** | **ModuOS 0.6.6** | *Hello And Goodbye* | `build 32` | Dynamic linking, networking libraries, MDW, GUI applications, system cleanup |
+| **0.6.x** | ModuOS 0.6.5 | *The Awakening of the Squirrel* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
+| | ModuOS 0.6.4 | *LEGAL & FIXES* | `build 27` | Kernel scheduler refresh, MVC3/NodDS display server, new font pipeline |
 | | ModuOS 0.6.3 | *Giati mpro* | `build 9` | Experimental networking service, stability bugfixes |
 | | ModuOS 0.6.2 | *Graphics* | `build 4` | Replaced legacy VIDEOCTL with MVC3 graphics pipeline |
 | | ModuOS 0.6.1 | *Squirrel* | `build 10` | UserFS IPC virtual filesystem stabilization |
@@ -36,6 +37,70 @@ A chronological record of every ModuOS release, tracking architectural evolution
 ---
 
 ## ModuOS 0.6.x Era
+
+### ModuOS 0.6.6 · *Hello And Goodbye* `build 32`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.6-007ec6?style=flat-square" alt="Version 0.6.6">
+  <img src="https://img.shields.io/badge/Build-32-brightgreen?style=flat-square" alt="Build 32">
+  <img src="https://img.shields.io/badge/Milestone-Major-blueviolet?style=flat-square" alt="Milestone Major">
+  <img src="https://img.shields.io/badge/Subsystems-Network%20%7C%20Dynamic%20Linking%20%7C%20MDW%20%7C%20GUI-informational?style=flat-square" alt="Subsystems">
+</p>
+
+A major update focused on expanding the userland ecosystem, introducing dynamic linking, improving networking capabilities, and extending the MDW graphical environment.
+
+#### Removed Components
+- Removed BlitStudio.
+- Removed FlareX.
+- Removed legacy NodDS components.
+- Removed `netctl`.
+- Removed `netman` in favor of `netd`, the working networking daemon.
+
+#### Networking & Libraries
+- Introduced the new `netd` SOCKETS API (`sockets.h`).
+- Added a DNS library.
+- Added a TLS library.
+- Added a CRYPTO library.
+- Introduced ModuOS CURL with HTTP/HTTPS support.
+
+#### Dynamic Linking & Modules
+- Added dynamic linking support.
+- Introduced `LD-MODUOS.SQRL`.
+
+#### MDW & Graphical Environment
+- Introduced further development of ModuOS Window(s) (Manager) (MDW/MDWM).
+- Added ShellMGR for MDW.
+- Added GUI MDPARTED.
+- Added GUI App Runner.
+- Added GUI TaskBar.
+- Added GUI System Info.
+- Added GUI File Manager.
+- Added GUI Text Editor.
+- Added MDBINDKEYS for MDW.
+- Added the new `kill` application.
+
+#### Hardware & Kernel Interfaces
+- Added the new MD64API API for hardware-accelerated randomness (`$/dev/md64api/urandom`).
+- Added the ability to change the PIT Hz through `grub.cfg`.
+- Updated ANSI Clear Screen handling in FBCON/VGA.
+
+#### Graphics & Performance
+- Introduced Zero-Copy MVC3 with Copy fallback/Legacy support.
+
+#### Build System & Infrastructure
+- Upgraded the build system.
+- Upgraded Autostart, including downgrade support.
+- Removed obsolete LibC components.
+
+#### Audio
+- Introduced audio testing infrastructure. This implementation is experimental and will be reworked.
+
+#### General
+- Various bug fixes and internal improvements.
+
+*Some smaller changes may not be listed here.*
+
+---
 
 ### ModuOS 0.6.5 · *The Awakening of the Squirrel* `build 93`
 
