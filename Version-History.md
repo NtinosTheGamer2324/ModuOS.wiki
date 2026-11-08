@@ -1,8 +1,8 @@
 # Version History
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v0.6.6-007ec6?style=for-the-badge" alt="Latest Release">
-  <img src="https://img.shields.io/badge/Build-32-brightgreen?style=for-the-badge" alt="Current Build">
+  <img src="https://img.shields.io/badge/Release-v0.6.7-007ec6?style=for-the-badge" alt="Latest Release">
+  <img src="https://img.shields.io/badge/Build-41-brightgreen?style=for-the-badge" alt="Current Build">
   <img src="https://img.shields.io/badge/Architecture-AMD64-blueviolet?style=for-the-badge" alt="Architecture">
   <img src="https://img.shields.io/badge/Status-Active%20Development-orange?style=for-the-badge" alt="Status">
 </p>
@@ -15,7 +15,8 @@ A chronological record of every ModuOS release, tracking architectural evolution
 
 | Era | Release | Codename | Build | Major Focus |
 | :--- | :--- | :--- | :--- | :--- |
-| **Current** | **ModuOS 0.6.6** | *Hello And Goodbye* | `build 32` | Dynamic linking, networking libraries, MDW, GUI applications, system cleanup |
+| **Current** | **ModuOS 0.6.7** | *Teletype* | `build 41` | Kernel TTYs and PTYs, multi-console login, windowed apps, system and packaging updates |
+| **0.6.x** | ModuOS 0.6.6 | *Hello And Goodbye* | `build 32` | Dynamic linking, networking libraries, MDW, GUI applications, system cleanup |
 | **0.6.x** | ModuOS 0.6.5 | *The Awakening of the Squirrel* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
 | | ModuOS 0.6.4 | *LEGAL & FIXES* | `build 27` | Kernel scheduler refresh, MVC3/NodDS display server, new font pipeline |
 | | ModuOS 0.6.3 | *Giati mpro* | `build 9` | Experimental networking service, stability bugfixes |
@@ -37,6 +38,27 @@ A chronological record of every ModuOS release, tracking architectural evolution
 ---
 
 ## ModuOS 0.6.x Era
+
+### ModuOS 0.6.7 · *Teletype* `build 41`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.7-007ec6?style=flat-square" alt="Version 0.6.7">
+  <img src="https://img.shields.io/badge/Build-41-brightgreen?style=flat-square" alt="Build 41">
+  <img src="https://img.shields.io/badge/Subsystems-TTY%20%7C%20PTY%20%7C%20Userland%20%7C%20Packaging-informational?style=flat-square" alt="Subsystems">
+</p>
+
+This update brings interactive terminals into the kernel and extends both the userland and bundled system image.
+
+| Subsystem | Changes and Additions |
+| :--- | :--- |
+| **TTYs & Virtual Consoles** | Added an in-kernel TTY layer with canonical and raw modes, terminal settings, controlling terminals, session and process-group handling, and job-control signals. Added four virtual consoles with keyboard switching, plus pseudoterminals for terminal applications. |
+| **File Descriptors & Process Execution** | Moved file descriptors to per-process tables with shared open-file descriptions and reference counting. Updated process execution, syscall, and fault-handling paths. |
+| **Login & Terminal Userland** | Added `getty` and `chvt`, enabled multiple console login sessions, and connected login, shells, and terminal applications to the kernel TTY line discipline. Autostart services can now receive arguments. |
+| **Windowed Applications** | Added a reusable window/drawing library and demo, plus the `mddino` game and its bundled sprite asset. |
+| **Libraries, Drivers & Networking** | Continued the modular libc migration and updated networking utilities and services, audio modules, and MD64API. |
+| **Build & System Image** | Improved TPK archive handling, refreshed bundled applications and system configuration, and removed the unused VineDE sources. |
+
+---
 
 ### ModuOS 0.6.6 · *Hello And Goodbye* `build 32`
 
