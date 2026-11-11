@@ -1,8 +1,8 @@
 # Version History
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v0.6.7-007ec6?style=for-the-badge" alt="Latest Release">
-  <img src="https://img.shields.io/badge/Build-41-brightgreen?style=for-the-badge" alt="Current Build">
+  <img src="https://img.shields.io/badge/Release-v0.6.8-007ec6?style=for-the-badge" alt="Latest Release">
+  <img src="https://img.shields.io/badge/Build-69-brightgreen?style=for-the-badge" alt="Current Build">
   <img src="https://img.shields.io/badge/Architecture-AMD64-blueviolet?style=for-the-badge" alt="Architecture">
   <img src="https://img.shields.io/badge/Status-Active%20Development-orange?style=for-the-badge" alt="Status">
 </p>
@@ -15,7 +15,8 @@ A chronological record of every ModuOS release, tracking architectural evolution
 
 | Era | Release | Codename | Build | Major Focus |
 | :--- | :--- | :--- | :--- | :--- |
-| **Current** | **ModuOS 0.6.7** | *Teletype* | `build 41` | Kernel TTYs and PTYs, multi-console login, windowed apps, system and packaging updates |
+| **Current** | **ModuOS 0.6.8** | *bruh* | `build 69` | Account services, SSH, expanded networking, process and shared-memory updates |
+| | ModuOS 0.6.7 | *Teletype* | `build 41` | Kernel TTYs and PTYs, multi-console login, windowed apps, system and packaging updates |
 | **0.6.x** | ModuOS 0.6.6 | *Hello And Goodbye* | `build 32` | Dynamic linking, networking libraries, MDW, GUI applications, system cleanup |
 | **0.6.x** | ModuOS 0.6.5 | *The Awakening of the Squirrel* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
 | | ModuOS 0.6.4 | *LEGAL & FIXES* | `build 27` | Kernel scheduler refresh, MVC3/NodDS display server, new font pipeline |
@@ -38,6 +39,26 @@ A chronological record of every ModuOS release, tracking architectural evolution
 ---
 
 ## ModuOS 0.6.x Era
+
+### ModuOS 0.6.8 · *bruh* `build 69`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.8-007ec6?style=flat-square" alt="Version 0.6.8">
+  <img src="https://img.shields.io/badge/Build-69-brightgreen?style=flat-square" alt="Build 69">
+  <img src="https://img.shields.io/badge/Subsystems-Identity%20%7C%20SSH%20%7C%20Networking%20%7C%20Kernel-informational?style=flat-square" alt="Subsystems">
+</p>
+
+ModuOS 0.6.8 expands account management and remote shell access while updating networking support and process identity handling.
+
+| Subsystem | Changes and Additions |
+| :--- | :--- |
+| **Identity & Account Services** | Added a shared-memory IPC service for account lookup, authentication, password changes, user creation, and deletion. Updated login and identity utilities to use the service and apply user and group credentials. |
+| **SSH & Remote Shells** | Added an SSH client with password authentication and pinned host keys, plus an SSH daemon that runs authenticated shell sessions on kernel pseudoterminals. Added the unencrypted URS development daemon and Windows client for loopback-only QEMU use. |
+| **Crypto & Networking** | Expanded cryptographic and TLS support, updated DNS and HTTPS client functionality, and added a CA certificate bundle. |
+| **Kernel Process & Shared Memory** | Improved credential propagation and privilege handling, restricted shared-memory unlinking to its owner or root, and fixed timed and zero-duration process sleeps. |
+| **System Image & Packaging** | Updated bundled applications, modules, system configuration, and service startup for build 69; replaced the RTC source placeholder with its driver implementation. |
+
+---
 
 ### ModuOS 0.6.7 · *Teletype* `build 41`
 
