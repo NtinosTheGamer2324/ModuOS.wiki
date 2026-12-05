@@ -1,96 +1,154 @@
 # Applications
 
-ModuOS includes several built-in and userland applications.
+ModuOS ships a userland built around Zenith 5.1, a set of POSIX-style coreutils, system services,
+the MDW desktop, and a collection of graphical demos and games.
 
-## Built-in Applications
+Most programs live in `/Apps` and are launched by name from the shell. The shell resolves
+`<name>` to `/Apps/<name>.sqr`.
 
-### Zenith4 Shell
-The main shell interface for ModuOS.
+## Shell and Coreutils
 
-**Features**:
-- Command execution
-- File operations
-- Process management
-- Drive mounting
+### Zenith 5.1
+The default interactive shell.
 
-**Usage**: Automatically started at boot
+**Built-ins**: `help`, `cd`, `pwd`, `exit`, `cls`/`clear`, `bg <command>`
 
-### Real-Time Clock (rl-clock)
-Display current date and time from RTC.
+**Usage**: Started automatically by `getty`/`login`
 
-**Command**: `clock`
+### Coreutils
+| Program | Description |
+| :--- | :--- |
+| `ls` | List directory contents |
+| `cat` | Display file contents |
+| `cp` | Copy files |
+| `mv` | Move or rename files |
+| `rm` | Remove files |
+| `mkdir` / `rmdir` | Create and remove directories |
+| `touch` | Create empty files / update timestamps |
+| `pwd` | Print the current directory |
+| `tree` | Recursive directory listing |
+| `uname` | System information |
+| `whoami`, `id` | User and group identity |
+| `printenv` | Environment variables |
+| `expr` | Expression evaluation |
+| `invoke` | Invoke a DevFS device operation |
+| `kill` | Send a signal |
+| `time` | Query or display time |
 
-## Userland Programs
+## System and Account Management
 
-### cat.sqr
-Display file contents to console.
+| Program | Description |
+| :--- | :--- |
+| `getty` | Open a login session on a virtual console |
+| `login` | Authenticate and start the user shell |
+| `chvt` | Switch virtual consoles |
+| `userctl` / `userctl_client` | Account service and client |
+| `passwd` | Change a password |
+| `adduser` / `rmuser` | Create and remove accounts |
+| `automan` | PID 1 service manager and autostart runner |
+| `power` | Shutdown and reboot helper |
+| `setup` | First-boot setup |
+| `oobe` | Out-of-box experience |
 
-**Usage**: `cat <filename>`
+## Storage and Packaging
 
-**Example**:
-```
-# cat /ModuOS/System64/pcname.txt
-ModuOS-PC
-```
+| Program | Description |
+| :--- | :--- |
+| `lsblk` | List block devices |
+| `mount`, `umount`, `mounts` | Mount management |
+| `mkfs`, `mkfs.fat32`, `mkfs.ext2` | Filesystem creation |
+| `mdparted`, `mdparted_gui` | Partition editor (console and GUI) |
+| `pakman` | Package manager for `.pak` files |
+| `grub-install` | Install GRUB to a disk image |
 
-### echo.sqr
-Print text to console.
+## Networking and Remote Access
 
-**Usage**: `echo <text>`
+| Program | Description |
+| :--- | :--- |
+| `netd` | DHCP, ARP, ICMP, UDP, and TCP daemon |
+| `ping_client`, `http_client`, `dns_client` | Network test clients |
+| `arp_test`, `icmp_test`, `net_test`, `tcptest` | Protocol tests |
+| `mcurl` | HTTP/HTTPS client |
+| `sshc` | SSH client with password authentication |
+| `sshd` | SSH daemon using kernel PTYs |
+| `ursd` | Loopback-only URS development shell daemon |
 
-**Example**:
-```
-# echo Hello, World!
-Hello, World!
-```
+## MDW Desktop and GUI
 
-### sh.sqr
-Alternative shell implementation.
+| Program | Description |
+| :--- | :--- |
+| `mdw` | MDW window manager |
+| `mdwlogon` | Graphical login |
+| `mdtaskbar` | Taskbar |
+| `mddesktop` | Desktop shell |
+| `mdbindkeys` | Global key bindings |
+| `shellmgr` | Starts the desktop components |
+| `mdedit` | Text editor |
+| `mdfm` | File manager |
+| `mdterm` | Terminal emulator |
+| `gfxclock` | Graphical clock |
+| `mdparted_gui` | Graphical partition editor |
+| `paintgfx` | Drawing application |
+| `screensaver` | Screensaver |
+| `win_demo`, `tui_demo` | Window and TUI demos |
 
-**Usage**: `sh`
+## Media and Viewers
 
-### memtest.sqr
-Memory testing utility.
+| Program | Description |
+| :--- | :--- |
+| `imgview` | Image viewer |
+| `ilib_viewer` | Interactive `.ilib` asset library viewer |
+| `tvd_player` | Video/media player |
+| `wavplay` | PCM audio player |
+| `bmpview` | BMP image viewer |
+| `NodGL_demo`, `NodGL_triangle`, `NodGL_benchmark`, `NodGL_stress_test` | NodGL demos |
+| `shader_demo`, `mvc3_blit_test` | MVC3 and shader demos |
 
-**Usage**: `memtest`
+## System Information and Diagnostics
 
-**Tests**:
-- Memory allocation/deallocation
-- Read/write verification
-- Heap integrity
+| Program | Description |
+| :--- | :--- |
+| `zsfetch` | System information display |
+| `mdinfo` | Kernel and system information |
+| `sysmon` | System monitor |
+| `proc` | Process list |
+| `memtest`, `membench` | Memory tests |
+| `mdbg` | Debug helper |
+| `comview` | COM/serial log viewer |
+| `cp437test`, `utf` | Character set tests |
+| `audiotest` | Audio test |
+| `fputest`, `faultsigtest`, `threadtest` | Kernel feature tests |
 
-### zsfetch.sqr
-System information display (similar to neofetch).
+## Games and Demos
 
-**Usage**: `zsfetch`
-
-**Displays**:
-- OS name and version
-- CPU model
-- Memory usage
-- Storage devices
-- Uptime
+See [Games](Games.md) for the current list.
 
 ## Developing Applications
 
-> See also: [SQR / SQRM / SQRL Formats](SQRELf-Formats.md)
+> See also: [SQR / SQRM / SQRL Formats](SQRELF-Formats.md)
 
 ### ELF Format
-User programs must be in ELF64 format.
+User programs are ELF64 images packaged with the `.sqr` extension. The loader also supports
+`PT_INTERP` dynamic linking through `LD-MODUOS.SQRL`.
 
 ### Compilation
+Use the userland build script so the correct flags, libc, and linker script are applied:
+
 ```bash
 cd userland
-x86_64-elf-gcc -c program.c -o program.o
-x86_64-elf-ld -T user.ld program.o -o program.sqr
+./build.sh
 ```
 
+Outputs are placed in `targets/AMD64/iso/Apps/` and shared libraries in
+`targets/AMD64/iso/ModuOS/shared/lib/`.
+
 ### Entry Point
+Userland programs link against `crt0` and define:
+
 ```c
-void _start(void) {
-    // Program entry point
-    main();
-    syscall_exit(0);
+int md_main(long argc, char **argv) {
+    /* program entry */
+    return 0;
 }
 ```
 

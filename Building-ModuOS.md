@@ -100,23 +100,30 @@ This script:
 
 ### Manual Build
 
-**Step 1: Build Kernel**
+**Step 1: Build Kernel and Modules**
 ```bash
-docker run --rm -it -v "%cd%":/root/env modu-os make build-AMD64
+docker run --rm -it --privileged -v /dev:/dev -v "%cd%":/root/env modu-os ^
+    /bin/bash -c "cd /root/env && make -j12 build-AMD64"
 ```
 
 **Step 2: Output Files**
 - `build/` - Object files
-- `dist/AMD64/mdsys.sqr` - Kernel binary
-- `dist/AMD64/kernel.iso` - Bootable ISO
+- `dist/AMD64/mdsys.sqr` - Kernel ELF
+- `dist/AMD64/md/*.sqrm` - SQRM modules
+- `dist/AMD64/kernel.iso` - Bootable BIOS ISO
+- `dist/AMD64/kernel_uefi.iso` - Bootable UEFI ISO (`build-AMD64-uefi`)
+- `targets/AMD64/iso/` - Staged ISO tree
 
 ## Makefile Targets
 
 ### Main Targets
 
 ```bash
-# Build for AMD64
+# Build for AMD64 (kernel, modules, and ISO)
 make build-AMD64
+
+# Build the UEFI ISO variant
+make build-AMD64-uefi
 
 # Clean build artifacts
 make clean
@@ -144,15 +151,18 @@ ModuOS/
 │   └── arch/AMD64/
 ├── dist/               # Final build output
 │   └── AMD64/
-│       ├── mdsys.sqr   # Kernel binary
-│       └── kernel.iso  # Bootable ISO
+│       ├── mdsys.sqr       # Kernel ELF
+│       ├── md/             # SQRM modules
+│       ├── kernel.iso      # Bootable BIOS ISO
+│       └── kernel_uefi.iso # Bootable UEFI ISO
 ```
 
 ### Kernel Binary
 
 **mdsys.sqr**: ELF64 executable
 - Entry point: `long_mode_start` → `kernel_main`
-- Load address: 0x100000 (1MB)
+- Boot code: physical `0x00100000`
+- Kernel: physical `0x00200000`, virtual `0xFFFFFFFF80000000`
 - Format: ELF64 (x86-64)
 
 ### ISO Structure
@@ -165,13 +175,18 @@ kernel.iso/
 │       └── *.pf2           # Font files
 ├── ModuOS/
 │   ├── System64/
-│   │   └── mdsys.sqr       # Kernel binary
-│   ├── bin/                # System binaries
-│   └── Modules/            # Kernel modules (SQRM)
+│   │   ├── mdsys.sqr       # Kernel ELF
+│   │   ├── md/             # SQRM modules
+│   │   ├── auto/           # automan scripts
+│   │   └── system.cfg      # System configuration
+│   └── shared/
+│       ├── lib/            # Shared libraries and LD-MODUOS.SQRL
+│       ├── config/         # Desktop configuration
+│       └── certs/          # CA bundle
 └── Apps/                   # User applications
-    ├── cat.sqr
-    ├── echo.sqr
-    ├── sh.sqr
+    ├── zenith5.1.sqr
+    ├── ls.sqr
+    ├── netd.sqr
     └── ...
 ```
 
@@ -214,30 +229,36 @@ LDFLAGS = -n -T targets/AMD64/linker.ld
 ```ld
 ENTRY(start)
 
+BOOT_PHYS_BASE   = 0x00100000;
+KERNEL_PHYS_BASE = 0x00200000;
+KERNEL_VIRT_BASE = 0xFFFFFFFF80000000;
+
 SECTIONS {
-    . = 1M;
-    
-    .boot : {
-        *(.multiboot_header)
+    . = BOOT_PHYS_BASE;
+    .multiboot_header : { KEEP(*(.multiboot_header)) }
+    .boot.text : { KEEP(*(.boot.text*)) }
+    .boot.rodata : { KEEP(*(.boot.rodata*)) }
+    .boot.data : { KEEP(*(.boot.data*)) }
+    .boot.bss (NOLOAD) : { KEEP(*(.boot.bss*)) }
+
+    . = KERNEL_VIRT_BASE;
+    .text : AT(KERNEL_PHYS_BASE + (ADDR(.text) - KERNEL_VIRT_BASE)) {
+        *(.text*)
     }
-    
-    .text : {
-        *(.text)
+    .rodata : AT(KERNEL_PHYS_BASE + (ADDR(.rodata) - KERNEL_VIRT_BASE)) {
+        *(.rodata*)
     }
-    
-    .rodata : {
-        *(.rodata)
+    .data : AT(KERNEL_PHYS_BASE + (ADDR(.data) - KERNEL_VIRT_BASE)) {
+        *(.data*)
     }
-    
-    .data : {
-        *(.data)
-    }
-    
-    .bss : {
-        *(.bss)
+    .bss (NOLOAD) : AT(KERNEL_PHYS_BASE + (ADDR(.bss) - KERNEL_VIRT_BASE)) {
+        *(.bss*)
     }
 }
 ```
+
+The real script is `targets/AMD64/linker.ld`; it also exports layout constants used by the
+physical allocator and early paging code.
 
 ## Userland Build
 
@@ -250,8 +271,9 @@ cd userland
 
 **Process**:
 1. Compile each `.c` file
-2. Link with user linker script
-3. Output `.sqr` files to `targets/AMD64/iso/Apps/`
+2. Link with the user linker script
+3. Output `.sqr` files to `targets/AMD64/iso/Apps/` and shared libraries to
+   `targets/AMD64/iso/ModuOS/shared/lib/`
 
 **User Linker Script** (`userland/user.ld`):
 ```ld
@@ -308,13 +330,14 @@ Make changes to source files in `src/` or `include/`
 ### 2. Build
 
 ```bash
-docker run --rm -it -v "%cd%":/root/env modu-os make build-AMD64
+docker run --rm -it --privileged -v /dev:/dev -v "%cd%":/root/env modu-os ^
+    /bin/bash -c "cd /root/env && make -j12 build-AMD64"
 ```
 
 ### 3. Test
 
 ```bash
-qemu-system-x86_64 -cdrom dist/AMD64/kernel.iso -m 1024M
+qemu-system-x86_64 -cdrom dist/AMD64/kernel.iso -m 4096M -smp 2
 ```
 
 ### 4. Debug

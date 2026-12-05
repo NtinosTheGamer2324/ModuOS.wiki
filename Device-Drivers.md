@@ -27,21 +27,23 @@ ModuOS includes drivers for essential hardware components.
 ## Driver Categories
 
 ### Storage Drivers
-- **ATA/ATAPI**: IDE drives and CD-ROMs
-- **AHCI/SATA**: Modern SATA controllers
-- **vDrive**: Virtual drive abstraction
+- **ATA/ATAPI**: IDE drives and CD-ROMs (PIO)
+- **AHCI/SATA**: Modern SATA controllers (DMA via PRDT)
+- **SQRM DRIVE modules**: Third-party block devices registered through `block_register()`
+- **vDrive**: Virtual drive abstraction over all of the above
 
 ### Graphics Drivers
-- **VGA**: Text mode (80x25)
-- **SQRM GPU modules**: Framebuffer graphics drivers (examples: QXL, VMSVGA, MD VGA Compatible Display Driver)
+- **VGA**: Text mode (80x25) fallback
+- **SQRM GPU modules**: Framebuffer graphics drivers (MVC3 / NodGL, QXL, VMSVGA, MD VGA)
 
 ### Input Drivers
 - **PS/2**: Keyboard and mouse
-- **USB**: HID devices (WIP)
+- **USB HID**: Keyboard and mouse through the `uuhci`/`usbmaster` SQRM stack
 
 ### System Drivers
 - **PCI**: Device enumeration
-- **ACPI**: Power management
+- **ACPI**: Power management and interrupt routing
+- **APIC/IOAPIC**: Interrupt delivery
 - **RTC**: Real-time clock
 
 ## Next Steps

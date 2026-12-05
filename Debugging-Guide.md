@@ -42,9 +42,12 @@ COM_LOG_ERROR(COM1_PORT, "Failed to initialize");
 ```c
 #include "moduos/drivers/graphics/VGA.h"
 
-VGA_print("Debug message\n");
-VGA_print_hex(value);
+VGA_Write("Debug message\n");
+VGA_Writef("value=%d\n", value);
 ```
+
+`VGA_Write*` output can be suppressed with `VGA_SetSplashLock(true)` or by handing the
+display to the TTY layer with `VGA_SetConsoleOwned(true)`.
 
 ### QEMU Monitor
 
@@ -215,20 +218,22 @@ void kfree_debug(void *ptr) {
 - Bit 3: Reserved bit violation
 - Bit 4: Instruction fetch
 
-**Handler**:
+**Handler** (`src/kernel/fault/fault.c`):
+
 ```c
-void page_fault_handler(registers_t *regs) {
+void fault_handler_page_fault(uint64_t error_code, interrupt_frame_t *frame, ...) {
     uint64_t cr2;
     __asm__ volatile("mov %%cr2, %0" : "=r"(cr2));
-    
-    uint32_t err = regs->err_code;
-    
+
     COM_LOG_ERROR(COM1_PORT, "Page Fault at 0x%llx", cr2);
-    COM_LOG_ERROR(COM1_PORT, "Present: %d", err & 1);
-    COM_LOG_ERROR(COM1_PORT, "Write: %d", (err >> 1) & 1);
-    COM_LOG_ERROR(COM1_PORT, "User: %d", (err >> 2) & 1);
+    COM_LOG_ERROR(COM1_PORT, "Present: %d", error_code & 1);
+    COM_LOG_ERROR(COM1_PORT, "Write: %d", (error_code >> 1) & 1);
+    COM_LOG_ERROR(COM1_PORT, "User: %d", (error_code >> 2) & 1);
 }
 ```
+
+The real handler also resolves `PFLAG_COW` write faults and terminates user processes on
+unhandled faults.
 
 ## Debugging Techniques
 

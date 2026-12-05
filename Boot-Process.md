@@ -1,52 +1,56 @@
 # Boot Process
 
-This document describes the complete boot sequence of ModuOS from power-on to shell prompt.
+This document describes the complete boot sequence of ModuOS from power-on to login prompt.
 
 ## Overview
 
-ModuOS uses the **Multiboot2** boot protocol with **GRUB2** as the bootloader. The boot process transitions through several CPU modes before reaching the kernel proper.
-
-## Boot Stages
+ModuOS boots via the **Multiboot2** protocol with **GRUB2** as the bootloader. The kernel is
+`mdsys.sqr`, linked as a higher-half kernel at `0xFFFFFFFF80000000` and loaded physically at
+2MB. The boot transitions through several CPU modes before reaching `kernel_main()`.
 
 ```
-Power On → BIOS → GRUB2 → Multiboot2 → 
-Protected Mode (32-bit) → Long Mode (64-bit) → 
-Kernel Initialization → automan → system services and shell
+Power On → BIOS/UEFI → GRUB2 → Multiboot2 →
+32-bit bootstrap → Long Mode (64-bit) →
+kernel_main → mdinit_run → automan (PID 1) → services and getty
 ```
 
-## Stage 1: BIOS/UEFI
+## Stage 1: Firmware
 
-When the system powers on:
-1. **BIOS/UEFI** initializes hardware
-2. Reads Master Boot Record (MBR) or GPT
-3. Loads GRUB2 bootloader from boot sector
-4. Transfers control to GRUB
+1. **BIOS/UEFI** initializes hardware and reads the boot medium.
+2. Loads GRUB2 from the boot sector or EFI partition.
+3. Transfers control to GRUB.
 
-## Stage 2: GRUB2 Bootloader
+## Stage 2: GRUB2
 
 **Configuration**: `targets/AMD64/iso/ModuOS/System64/boot/grub/grub.cfg`
 
-```
-menuentry "NTS/ModuOS" {
+```text
+set timeout=5
+set default=0
+set gfxmode=1280x720x32,1280x720x32,auto
+set gfxpayload=keep
+
+menuentry "NTS / ModuOS" {
     insmod ext2
-    insmod png
     insmod multiboot2
-
-    # Ensure the payload is kept right before booting
     set gfxpayload=keep
-
     search --no-floppy --set=root --file /ModuOS/System64/mdsys.sqr
-    multiboot2 /ModuOS/System64/mdsys.sqr
+    multiboot2 /ModuOS/System64/mdsys.sqr --debug=med
+    module2 /ModuOS/System64/initmod.tpk initmod.tpk
     boot
 }
 ```
 
-GRUB2:
-1. Displays boot menu
-2. Loads kernel (`mdsys.sqr`) into memory
-3. Parses Multiboot2 header
-4. Sets up initial environment
-5. Jumps to kernel entry point in **Protected Mode (32-bit)**
+The compatibility entry adds `--pithz=100 noapic` for systems where APIC delivery is
+unreliable. `initmod.tpk` is loaded as a Multiboot2 module and is consumed by SQRM to bring
+up bootstrap drivers before the on-disk module directory is available.
+
+GRUB:
+
+1. Displays the graphical boot menu.
+2. Loads the kernel and `initmod.tpk`.
+3. Parses the Multiboot2 header.
+4. Jumps to the kernel entry point in **protected mode (32-bit)**.
 
 ### Multiboot2 Header
 
@@ -55,366 +59,355 @@ GRUB2:
 ```nasm
 section .multiboot_header
 header_start:
-    dd 0xe85250d6           ; Magic number (Multiboot2)
-    dd 0                    ; Architecture (i386 protected mode)
-    dd header_end - header_start  ; Header length
-    dd 0x100000000 - (0xe85250d6 + 0 + (header_end - header_start))  ; Checksum
-    
-    ; End tag
-    dw 0
+    dd 0xe85250d6                                  ; Multiboot2 magic
+    dd 0                                           ; i386 protected mode
+    dd header_end - header_start                   ; header length
+    dd 0x100000000 - (0xe85250d6 + 0 + (header_end - header_start))
+    dw 0                                           ; end tag
     dw 0
     dd 8
 header_end:
 ```
 
-**Information Provided by GRUB**:
+**Information provided by GRUB**:
+
 - Memory map (available/reserved regions)
 - Boot device information
-- Loaded modules
-- Framebuffer info (if available)
-- ACPI tables location
+- Loaded modules (`initmod.tpk`)
+- Framebuffer information
+- ACPI/SMBIOS table locations
+- Kernel command line
 
 ## Stage 3: 32-bit Bootstrap
 
 **File**: `src/arch/AMD64/boot/main.asm`
 
-### 3.1 Stack Setup
+The bootstrap runs from the `.boot.text` section and is identity-mapped.
+
+### 3.1 Entry and Stack
+
 ```nasm
-section .bss
-align 16
-stack_bottom:
-    resb 16384              ; 16KB stack
-stack_top:
-
-section .text
-bits 32
-global start
-
 start:
-    mov esp, stack_top      ; Set up stack pointer
-    mov edi, ebx            ; Save Multiboot2 info pointer
+    ; Save the Multiboot2 pointer (EBX) before touching memory or the stack.
+    mov dword [multiboot_info_ptr], ebx
+    mov dword [multiboot_info_ptr + 4], 0
+
+    mov esp, stack_top
+    call check_multiboot
+    call check_cpuid
+    call check_long_mode
+    call setup_page_tables
+    call enable_paging
+    lgdt [gdt64.pointer]
+    jmp gdt64.code_segment:long_mode_start
 ```
 
-### 3.2 CPU Verification
+The bootstrap stack is 16KB (`stack_bottom`/`stack_top` in `.boot.bss`).
+
+### 3.2 CPU Checks
+
+`check_multiboot` verifies the Multiboot2 magic in `EAX` (`0x36D76289`). `check_cpuid` uses
+the `EFLAGS.ID` toggle test. `check_long_mode` queries CPUID leaf `0x80000001` and tests
+`EDX[29]` (LM). Failures print a message directly to VGA text memory and halt.
+
+### 3.3 Early Page Tables
+
+`setup_page_tables` builds a minimal hierarchy:
+
+- **Identity map**: PML4[0] → PDPT → PD, 512 × 2MB huge pages covering the first 1GiB.
+- **Higher-half map**: PML4[511] → PDPT[510] → PD, mapping
+  `0xFFFFFFFF80000000` to physical `0x00200000`.
+- **Physmap window**: PML4[272] → PDPT[0] → PD, mapping
+  `0xFFFF880000000000` to physical 0 for `phys_to_virt()` access to page tables and frames.
+
 ```nasm
-; Check for CPUID support
-pushfd
-pop eax
-mov ecx, eax
-xor eax, 1 << 21
-push eax
-popfd
-pushfd
-pop eax
-push ecx
-popfd
-cmp eax, ecx
-je .no_cpuid                ; CPUID not supported
+; Identity: PML4[0] -> PDPT
+mov eax, page_table_l3_low
+or  eax, 0b11
+mov [page_table_l4 + 0*8], eax
 
-; Check for long mode
-mov eax, 0x80000000
-cpuid
-cmp eax, 0x80000001
-jb .no_long_mode
-
-mov eax, 0x80000001
-cpuid
-test edx, 1 << 29           ; LM bit
-jz .no_long_mode
-```
-
-### 3.3 Paging Setup
-```nasm
-; Identity map first 2GB using 2MB pages
-
-; PML4: Point to PDPT
-mov eax, pdpt
-or eax, 0b11                ; Present + Writable
-mov [pml4], eax
-
-; PDPT: Point to PD
-mov eax, pd
-or eax, 0b11
-mov [pdpt], eax
-
-; PD: Map 1024 entries (2GB)
+; 512 x 2MiB identity mappings
 mov ecx, 0
-.map_pd:
-    mov eax, 0x200000       ; 2MB page size
+.low_loop:
+    mov eax, 0x200000
     mul ecx
-    or eax, 0b10000011      ; Present + Writable + Huge
-    mov [pd + ecx * 8], eax
+    or  eax, 0b10000011          ; present | writable | huge
+    mov [page_table_l2 + ecx*8], eax
     inc ecx
-    cmp ecx, 1024
-    jne .map_pd
+    cmp ecx, 512
+    jne .low_loop
+
+; Higher half: PML4[511] -> PDPT[510] -> PD
+mov eax, page_table_l3_high
+or  eax, 0b11
+mov [page_table_l4 + 511*8], eax
+mov eax, page_table_l2_high
+or  eax, 0b11
+mov [page_table_l3_high + 510*8], eax
+
+; Physmap: PML4[272] -> PDPT[0] -> PD
+mov eax, page_table_l3_physmap
+or  eax, 0b11
+mov [page_table_l4 + 272*8], eax
+mov eax, page_table_l2
+or  eax, 0b11
+mov [page_table_l3_physmap + 0*8], eax
 ```
 
-**Page Table Structure**:
-```
-PML4 (Level 4) → 512 entries → 256TB each
-  ↓
-PDPT (Level 3) → 512 entries → 512GB each
-  ↓
-PD (Level 2)   → 512 entries → 1GB each (using 2MB pages)
-  ↓
-PT (Level 1)   → (not used, using 2MB huge pages)
-```
+### 3.4 Enable Paging and Long Mode
 
-### 3.4 Enable Long Mode
 ```nasm
-; Load PML4 into CR3
-mov eax, pml4
+mov eax, page_table_l4
 mov cr3, eax
 
-; Enable PAE (Physical Address Extension)
 mov eax, cr4
-or eax, 1 << 5
+or  eax, 1 << 5                  ; CR4.PAE
 mov cr4, eax
 
-; Set Long Mode bit in EFER MSR
-mov ecx, 0xC0000080         ; EFER MSR
+mov ecx, 0xC0000080              ; IA32_EFER
 rdmsr
-or eax, 1 << 8              ; LM bit
+or  eax, 1 << 8                  ; EFER.LME
 wrmsr
 
-; Enable paging
 mov eax, cr0
-or eax, 1 << 31
+or  eax, 1 << 31                 ; CR0.PG
 mov cr0, eax
 ```
 
-### 3.5 Load GDT and Jump to 64-bit
+### 3.5 GDT and 64-bit Jump
+
 ```nasm
 lgdt [gdt64.pointer]
-jmp gdt64.code:long_mode_start
-
-section .rodata
-gdt64:
-    dq 0                    ; Null descriptor
-.code: equ $ - gdt64
-    dq (1<<43) | (1<<44) | (1<<47) | (1<<53)  ; Code segment
-.pointer:
-    dw $ - gdt64 - 1
-    dq gdt64
+jmp gdt64.code_segment:long_mode_start
 ```
+
+The GDT contains a null descriptor and a single 64-bit code descriptor.
 
 ## Stage 4: 64-bit Kernel Entry
 
 **File**: `src/arch/AMD64/boot/main64.asm`
 
 ```nasm
-section .text
-bits 64
-
 long_mode_start:
-    ; Clear segment registers
-    mov ax, 0
+    xor ax, ax
     mov ss, ax
     mov ds, ax
     mov es, ax
     mov fs, ax
     mov gs, ax
-    
-    ; Call C kernel
-    extern kernel_main
-    call kernel_main
-    
-    ; If kernel returns, halt
+
+    ; Pass the Multiboot2 pointer as the first argument.
+    mov rdi, [rel multiboot_info_ptr]
+    mov rax, kernel_main
+    call rax
+
+.hang:
     cli
-.loop:
     hlt
-    jmp .loop
+    jmp .hang
 ```
+
+`kernel_main()` must never return; the stub halts if it does.
 
 ## Stage 5: Kernel Initialization
 
-**File**: `src/kernel/kernel.c` - `kernel_main()`
+**Files**: `src/kernel/core/kernel.c`, `src/kernel/core/mdinit.c`
 
-### 5.1 Early Initialization
+`kernel_main(uint64_t mb2_ptr)` parses the command line, applies debug and PIT options,
+honors `noapic`, and then calls `mdinit_run(mb2_ptr)`. The full sequence lives in
+`mdinit.c:init()`.
+
+### 5.1 Early Console and Splash
+
 ```c
-void kernel_main(void) {
-    // 1. Initialize COM ports for debug output
-    com_early_init(COM1_PORT);
-    com_early_init(COM2_PORT);
-    COM_LOG_INFO(COM1_PORT, "ModuOS Kernel Starting...");
-    
-    // 2. Initialize VGA text mode
-    VGA_init();
-    VGA_clear_screen();
-    VGA_print("ModuOS v0.1\n");
+com_early_init(COM1_PORT);
+com_early_init(COM2_PORT);
+VGA_Clear();
+loading();                       /* text-mode logo and version banner */
+com_init(COM1_PORT);             /* loopback test */
+com_init(COM2_PORT);
 ```
 
-### 5.2 Memory Management
+### 5.2 Interrupts, FPU, and CPU Features
+
 ```c
-    // 3. Parse Multiboot2 info
-    extern uint64_t multiboot_info_ptr;
-    memory_system_init((void*)multiboot_info_ptr);
-    
-    // 4. Initialize physical memory allocator
-    phys_init(total_memory, usable_regions, region_count);
-    
-    // 5. Set up paging
-    paging_init();
-    
-    // 6. Initialize kernel heap
-    kheap_init();
+Interrupts_Init();               /* PIC remap, fault handlers, IRQ, PIT, IDT load */
+fpu_init();                      /* x87/SSE enable */
+cpu_detect_features(&cpu_features);
+cpu_enable_features(&cpu_features);
 ```
 
-### 5.3 Interrupt Setup
+Interrupts stay disabled until the heap is ready, so fault paths can safely allocate.
+
+### 5.3 Memory System
+
 ```c
-    // 7. Set up IDT
-    idt_init();
-    
-    // 8. Configure PIC
-    pic_init();
-    
-    // 9. Install fault handlers
-    fault_init();
-    
-    // 10. Install IRQ handlers
-    irq_init();
-    
-    // 11. Initialize PIT timer (100Hz)
-    pit_init(100);
-    
-    // 12. Enable interrupts
-    __asm__ volatile("sti");
+memory_system_init((void*)mb2_ptr);
+__asm__ volatile("sti");
 ```
 
-### 5.4 Driver Initialization
+`memory_system_init()` sets the physmap offset to `0xFFFF880000000000`, parses the
+Multiboot2 memory map, initializes the physical frame allocator, calls `paging_init()`,
+and initializes the kernel heap. It then runs the memory smoke tests.
+
+### 5.4 ACPI, APIC, and Storage
+
 ```c
-    // 13. Initialize FPU/SSE
-    fpu_init();
-    
-    // 14. Scan PCI bus
-    pci_init();
-    
-    // 15. Initialize ACPI
-    acpi_init();
-    
-    // 16. Initialize storage drivers
-    ata_init();          // ATA/ATAPI
-    ahci_init();         // AHCI/SATA
-    vdrive_init();       // Virtual drive layer
-    
-    // 17. Initialize input drivers
-    input_init();        // PS/2 keyboard/mouse
-    ps2_init();
+Interrupts_Apic_Init();          /* ACPI, APIC backend, LAPIC timer */
+storage_early_init();            /* PCI, AHCI, SATA, ATA, vDrive */
+blockdev_register_vdrives();
 ```
 
-### 5.5 File System Initialization
+ACPI and the APIC come up before drivers so handlers registered afterwards are routed to
+their final controller. If APIC setup fails, the system stays on PIC/PIT. `storage_early_init`
+probes PCI and the storage controllers, then unifies all drives behind vDrive.
+
+### 5.5 VFS and SQRM Bootstrap
+
 ```c
-    // 18. Initialize file system layer
-    fs_init();
-    fd_init();
-    
-    // 19. Detect and mount boot drive
-    boot_drive_index = detect_boot_drive();
-    
-    // 20. Mount boot drive to Z:
-    if (boot_drive_index >= 0) {
-        fs_mount_drive(boot_drive_index, 0, FS_TYPE_FAT32);
-    }
+fs_init();
+fd_init();
+shm_init();
+sqrm_load_initmod();             /* drivers bundled in initmod.tpk */
 ```
 
-### 5.6 Process System Initialization
+Filesystem modules register through SQRM. `sqrm_load_initmod()` runs before boot-drive
+detection so filesystem drivers from `initmod.tpk` are available when scanning partitions.
+
+### 5.6 Boot Drive Detection
+
 ```c
-    // 21. Initialize process manager
-    process_init();
-    scheduler_init();
-    
-    // 22. Initialize system call interface
-    syscall_init();
+boot_drive_index = detect_boot_drive();
 ```
 
-### 5.7 Start Shell
+The kernel scans every ready vDrive for `/ModuOS/System64/mdsys.sqr`. Optical drives are
+mounted as whole-disk ISO9660. Hard drives scan MBR partitions 1-4 first, then fall back to
+the whole disk. Non-boot mounts are unmounted so they do not clutter the mount table. If no
+boot drive is found the kernel continues with a warning; SQRM can still load modules from
+`initmod.tpk`.
+
+### 5.7 Remaining SQRM and Devices
+
 ```c
-    // 23. Launch shell as init process
-    COM_LOG_INFO(COM1_PORT, "Starting shell...");
-    
-    // Switch to userland shell
-    zenith4_shell();  // Main shell loop
-    
-    // Should never return
-    panic("Kernel main returned!");
+sqrm_load_early_drivers();       /* graphics, drive, filesystem modules */
+fs_rescan_all();
+sqrm_load_late_drivers();        /* USB, network, audio, ... */
+devices_late_init();             /* DevFS nodes and input subsystem */
+```
+
+`fs_rescan_all()` picks up drives and partitions brought online by external drive modules.
+In-kernel USB has been retired in favor of the `uuhci`/`usbmaster` SQRM stack.
+
+### 5.8 Process System and SMP
+
+```c
+amd64_gdt_init();
+smp_init_bsp_early();
+process_management_init();
+syscall_init();
+smp_init_aps();
+```
+
+The GDT is loaded before per-CPU `GS_BASE` setup. Application processors are brought online
+only after the BSP's GDT/TSS, vector table, paging, per-CPU state, and APIC are ready.
+
+### 5.9 Init Process
+
+Back in `kernel_main()`:
+
+```c
+bootscreen_overlay_set_enabled(0);
+VGA_Clear();
+tty_init();                                  /* VT1..VT4 and ptys */
+process_t *initp = create_init_process("/ModuOS/System64/automan.sqr");
+/* automan must be PID 1 */
+__asm__ volatile("sti");
+for (;;) {
+    schedule();
+    __asm__ volatile("hlt");
 }
 ```
 
-## Stage 6: Shell
+`automan` (PID 1) starts the userland services: `userctl`, `netd`, and four `getty`
+instances. The kernel then idles, scheduling on timer ticks.
 
-The shell (`zenith4_shell()`) provides the user interface:
-1. Displays a shell prompt (e.g. `# user@pc />`).
-2. Reads keyboard input
-3. Parses commands
-4. Executes built-in or loads ELF programs
-5. Returns to prompt
+## Stage 6: Userland
 
-## Boot Timeline
-
-| Time | Stage | Activity |
-|------|-------|----------|
-| 0ms | BIOS | Hardware initialization |
-| +100ms | GRUB | Bootloader loads kernel |
-| +200ms | Bootstrap | Protected mode → Long mode |
-| +250ms | Kernel | Memory management setup |
-| +300ms | Kernel | Interrupt system ready |
-| +400ms | Kernel | Driver initialization |
-| +500ms | Kernel | File system mounted |
-| +600ms | Shell | User prompt displayed |
+`getty` presents a login prompt on each virtual console. After authentication, the user
+receives the Zenith 5.1 shell. The shell resolves non-built-in commands to
+`/Apps/<name>.sqr` and external coreutils.
 
 ## Memory Layout After Boot
 
-```
-Physical Memory:
-0x00000000 - 0x000FFFFF : Real mode/BIOS (1MB)
-0x00100000 - 0x00??????  : Kernel code/data
-0x???????? - 0x????????  : Kernel heap
-0x???????? - 0x????????  : Page tables
-0x???????? - 0xFFFFFFFF  : Available for allocation
+```text
+Virtual:
+0x0000000000000000 - 0x00007FFFFFFFFFFF : User space (128TB)
+0xFFFF800000000000 - ...                : Kernel heap (grows upward)
+0xFFFF880000000000 - 0xFFFF883FFFFFFF   : Physmap window (1GiB, early boot)
+0xFFFFFFFF80000000 - 0xFFFFFFFFFFFFFFFF : Kernel code/data
 
-Virtual Memory (Identity Mapped):
-0x00000000 - 0x7FFFFFFF : First 2GB identity mapped
-0xFFFFFFFF80000000+     : Higher-half kernel (optional)
+Physical:
+0x0000000000000000 - 0x00000000000FFFFF : Real-mode/BIOS area (1MiB)
+0x0000000000100000 - ...                : Boot/entry code
+0x0000000000200000 - ...                : Kernel image load address
+...                                     : Kernel heap, page tables, free RAM
 ```
+
+Per-process page tables share the higher-half kernel mappings and keep the lower half
+private.
 
 ## Boot Drive Detection
 
-ModuOS automatically detects the boot drive by looking for `/ModuOS/System64/mdsys.sqr`:
+The boot marker is `/ModuOS/System64/mdsys.sqr`:
 
-```c
-for each vDrive:
-    for each partition:
-        if exists("/ModuOS/System64/mdsys.sqr"):
-            boot_drive = this drive
-            boot drive becomes current mount slot (used for `/...` paths)
-            also available via $/mnt/vDriveN/
+```text
+for each ready vDrive:
+    if optical:
+        mount whole disk as ISO9660
+    else:
+        for partition 1..4:
+            mount partition, check marker
+        if not found:
+            mount whole disk, check marker
+    if marker exists:
+        record vDrive id and mount slot
+        boot drive becomes the current mount (used for /... paths)
+        also available via $/mnt/vDriveN/
+    else:
+        unmount
 ```
 
 ## Debugging Boot Issues
 
-### Enable Verbose Logging
+### Serial Logging
 
-Add to kernel_main():
-```c
-COM_LOG_DEBUG(COM1_PORT, "Stage: XYZ");
-```
+Boot output goes to COM1. `run.bat` captures it as `com1.log`; `com3.log` carries the
+userland console. Increase verbosity with `--debug=on` or `--debug=med` on the GRUB
+command line.
 
-Check `com1.log` for output.
+### Common Failures
 
-### Common Boot Failures
+**Hang after GRUB**
 
-**Hang after GRUB**:
-- Check Multiboot2 header magic number
-- Verify kernel is loaded at correct address
+- Multiboot2 header magic or checksum is wrong.
+- Kernel is not loaded at the expected physical address.
 
-**Triple fault/reboot**:
-- Page tables not set up correctly
-- Invalid IDT entry
-- Stack overflow
+**Triple fault / reboot**
 
-**Black screen**:
-- VGA not initialized
-- Check serial logs (com1.log)
+- Early page tables do not cover the kernel.
+- Invalid IDT entry.
+- Stack overflow in the bootstrap or early init.
+
+**No boot drive**
+
+- `/ModuOS/System64/mdsys.sqr` is missing from the image.
+- The filesystem module for that image did not load from `initmod.tpk`.
+- MBR partition table is missing or malformed.
+
+**Black screen**
+
+- Framebuffer hand-off failed; check COM1 for `[FB]` messages.
+- The system falls back to VGA text mode.
 
 ### QEMU Debug Flags
 
@@ -425,5 +418,6 @@ qemu-system-x86_64 -d int,cpu_reset -no-reboot
 ## Next Steps
 
 - [Memory Management](Memory-Management.md) - Paging details
-- [Interrupt Handling](Interrupt-Handling.md) - IDT/IRQ setup
+- [Interrupt Handling](Interrupt-Handling.md) - IDT/IRQ/APIC setup
+- [System Architecture](System-Architecture.md) - Overall design
 - [Device Drivers](Device-Drivers.md) - Driver initialization

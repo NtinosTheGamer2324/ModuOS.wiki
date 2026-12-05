@@ -50,17 +50,20 @@ This creates a Docker image named `modu-os` containing:
 
 ⏱️ **Build time**: ~5-10 minutes (one-time setup)
 
-## Step 3: Create a Disk Image
+## Step 3: Create the Disk Images
 
-ModuOS requires a **1GB FAT32-formatted disk image** named `disk.img` in the project root.
+ModuOS needs a **1GB FAT32-formatted disk image** named `disk.img` in the project root.
+The default `run.bat` also attaches `ext2.img` (128MB) and `mdfs_disk.img` (1GB) as test volumes.
 
 ### Option A: PowerShell (Windows)
 
 ```powershell
-# Create 1GB blank file
+# Create blank images
 fsutil file createnew disk.img 1073741824
+fsutil file createnew ext2.img 134217728
+fsutil file createnew mdfs_disk.img 1073741824
 
-# Format as FAT32 using Disk Management:
+# Format disk.img as FAT32 using Disk Management:
 # 1. Open Disk Management (diskmgmt.msc)
 # 2. Action > Attach VHD > Select disk.img
 # 3. Initialize as MBR
@@ -72,8 +75,8 @@ fsutil file createnew disk.img 1073741824
 
 ```cmd
 diskpart
-> select vdisk file="C:\path\to\ModuOS\disk.img"
 > create vdisk file="C:\path\to\ModuOS\disk.img" maximum=1024 type=fixed
+> select vdisk file="C:\path\to\ModuOS\disk.img"
 > attach vdisk
 > create partition primary
 > format fs=fat32 quick
@@ -82,12 +85,16 @@ diskpart
 > exit
 ```
 
+The ext2 and MDFS images can stay unformatted; the OS can initialize them with `mkfs.ext2` and
+`mkfs` once booted.
+
 ### Option C: Third-Party Tools
 
 - **Win32 Disk Imager**: Create and format disk images
 - **Rufus**: Create FAT32 formatted files
 
-> ⚠️ **Important**: The `run.bat` script does NOT create `disk.img` automatically!
+> ⚠️ **Important**: The `run.bat` script does NOT create these images automatically. If you do not
+> want the ext2/MDFS volumes, remove their `-drive` arguments from `run.bat`.
 
 ## Step 4: Build and Run
 
@@ -99,27 +106,35 @@ run.bat
 
 This script will:
 1. ✅ Check if Docker Desktop is running (starts it if needed)
-2. 🔨 Build the kernel inside the Docker container
-3. 📦 Create a bootable ISO with GRUB2
-4. 🚀 Launch QEMU with the kernel ISO and disk image
-5. 📄 Open log viewers for COM1 and COM2 output
+2. 🔨 Build the kernel and SQRM modules inside the Docker container
+3. 📦 Create a bootable BIOS ISO with GRUB2
+4. 🚀 Launch QEMU with AHCI storage, USB, networking, and AC'97 audio
+5. 📄 Open the log viewer for COM1, COM2, and COM3 output
+
+Use `run.bat --no-rebuild` to skip `make clean`, or `run.bat --run-only` to boot the existing ISO
+without rebuilding.
 
 ## What You'll See
 
 ### Boot Sequence
 1. GRUB bootloader menu
-2. Kernel initialization messages
-3. Hardware detection (PCI, drives, memory)
-4. File system mounting
-5. Shell prompt
+2. Kernel splash and initialization messages
+3. Hardware detection (ACPI/APIC, PCI, drives, memory)
+4. SQRM module loading and filesystem mounting
+5. `automan` starts `userctl`, `netd`, and the `getty` consoles
+6. A login prompt appears on the virtual console
 
 ### Initial Shell
 
-```
-ModuOS v0.1
-Type 'help' for available commands
+After logging in, `getty` starts `login`, which starts Zenith 5.1:
 
-# _
+```
+New Technologies Software (c) 2026
+Type 'help' for available builtin commands.
+Run ls /Apps/ to see installed applications.
+
+<user>@<host>
+[/]> _
 ```
 
 ## Basic Commands
@@ -131,7 +146,8 @@ Try these commands to explore the system:
 zsfetch
 
 # List files
-dir
+ls /
+ls $/dev
 
 # Read a file
 cat /ModuOS/System64/mdsys.sqr
@@ -139,11 +155,14 @@ cat /ModuOS/System64/mdsys.sqr
 # Memory test
 memtest
 
-# Run the shell
-sh
+# Process list
+proc
+
+# Launch a graphical application (from a console with MDW running)
+mdw
 
 # Launch a game
-game
+raygfx
 ```
 
 ## Optional: Log Viewer Setup
@@ -157,6 +176,7 @@ To view real-time COM port logs during execution:
 Log files:
 - **com1.log**: Kernel debug output
 - **com2.log**: Additional system logs
+- **com3.log**: Additional serial output
 
 ## Troubleshooting
 
@@ -214,20 +234,40 @@ run.bat
 If you prefer not to use `run.bat`:
 
 ```bash
-# Build kernel
-docker run --rm -it -v "%cd%":/root/env modu-os make clean build-AMD64
+# Build kernel and SQRM modules
+docker run --rm -it --privileged -v /dev:/dev -v "%cd%":/root/env modu-os ^
+    /bin/bash -c "cd /root/env && make -j12 clean && make -j12 build-AMD64"
 
-# Run in QEMU
+# Run in QEMU (matches run.bat)
 qemu-system-x86_64 ^
-    -M pc-i440fx-6.2 ^
-    -m 1024M ^
+    -machine pc ^
+    -cpu max ^
+    -m 4096M ^
     -smp 2 ^
+    -display gtk ^
     -serial file:com1.log ^
     -serial file:com2.log ^
-    -drive file=dist/AMD64/kernel.iso,format=raw,media=cdrom ^
-    -drive id=disk,file=disk.img,if=none,format=raw ^
-    -device ahci,id=ahci ^
-    -device ide-hd,drive=disk,bus=ahci.0 ^
+    -serial file:com3.log ^
+    -audiodev dsound,id=snd0 ^
+    -device ac97,audiodev=snd0 ^
+    -device pci-ohci,id=ohci0 ^
+    -device usb-kbd,bus=ohci0.0,port=1 ^
+    -device usb-mouse,bus=ohci0.0,port=2 ^
+    -device usb-ehci,id=ehci0 ^
+    -drive file=fat:rw:.\usb_folder,format=raw,media=disk,if=none,id=usbstick0 ^
+    -device usb-storage,drive=usbstick0,bus=ehci0.0,port=1 ^
+    -netdev user,id=net0 ^
+    -device e1000,netdev=net0,id=nic0 ^
+    -drive file=dist\AMD64\kernel.iso,format=raw,media=cdrom,if=none,id=cdrom0 ^
+    -drive file=.\disk.img,format=raw,media=disk,if=none,id=disk0 ^
+    -drive file=.\ext2.img,format=raw,media=disk,if=none,id=disk1 ^
+    -drive file=.\mdfs_disk.img,format=raw,media=disk,if=none,id=disk2 ^
+    -device ahci,id=ahci0 ^
+    -device ahci,id=ahci1 ^
+    -device ide-cd,drive=cdrom0,bus=ahci1.0 ^
+    -device ide-hd,drive=disk0,bus=ahci0.1 ^
+    -device ide-hd,drive=disk1,bus=ahci0.2 ^
+    -device ide-hd,drive=disk2,bus=ahci0.3 ^
     -boot d
 ```
 

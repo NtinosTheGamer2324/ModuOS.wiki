@@ -1,49 +1,77 @@
 # Filesystem API
 
-API for implementing new file systems in ModuOS.
+API for implementing new filesystems in ModuOS. Filesystem drivers are **SQRM modules**
+that register an `fs_ext_driver_ops_t` table with the VFS.
 
 ## Overview
 
-To add a new filesystem, implement these functions and register with VFS.
+In-tree implementations live in `modules/*_sqrm.c` (`mdfs_sqrm.c`, `fatt32_sqrm.c`,
+`fat16_sqrm.c`, `iso9660_sqrm.c`, `ext2_sqrm.c`). The old `src/fs/*.c.no` files are the
+retired in-kernel versions.
 
-## Required Functions
-
-### Mount/Unmount
-
-```c
-int fs_mount(int drive_index, uint32_t partition_lba);
-int fs_unmount(int handle);
-```
-
-**Parameters**:
-- `drive_index`: Physical drive number
-- `partition_lba`: Partition start sector
-- `handle`: Filesystem handle
-
-**Returns**: Handle on success, negative on error
-
-### File Operations
+A module registers itself during SQRM load:
 
 ```c
-int fs_read_file(int handle, const char *path, void *buffer,
-                 size_t buffer_size, size_t *bytes_read);
+static const fs_ext_driver_ops_t g_myfs_ops = {
+    .probe      = myfs_probe,
+    .mount      = myfs_mount,
+    .unmount    = myfs_unmount,
+    .mkfs       = myfs_mkfs,
+    .read_file  = myfs_read_file,
+    /* ... */
+};
 
-/* Note: filesystem drivers receive *real* filesystem paths like `/ModuOS/...`.
- * The special `$/...` namespace router is handled at a higher layer (fd/devfs path routing).
- */
-
-int fs_stat(int handle, const char *path, fs_file_info_t *info);
-
-int fs_file_exists(int handle, const char *path);
+int sqrm_module_init(sqrm_api_t *api) {
+    return api->fs_register_driver("myfs", &g_myfs_ops);
+}
 ```
 
-### Directory Operations
+## Driver Operations
+
+**Header**: `include/moduos/fs/fs.h`
 
 ```c
-int fs_list_directory(int handle, const char *path);
+typedef struct fs_ext_driver_ops {
+    int  (*probe)(int vdrive_id, uint32_t partition_lba);
+    int  (*mount)(int vdrive_id, uint32_t partition_lba, fs_mount_t *mount);
+    void (*unmount)(fs_mount_t *mount);
 
-int fs_directory_exists(int handle, const char *path);
+    int  (*mkfs)(int vdrive_id, uint32_t partition_lba,
+                 uint32_t partition_sectors, const char *volume_label);
+
+    int  (*read_file)(fs_mount_t *mount, const char *path,
+                      void *buffer, size_t buffer_size, size_t *bytes_read);
+    int  (*write_file)(fs_mount_t *mount, const char *path,
+                       const void *buffer, size_t size);
+    int  (*create_file)(fs_mount_t *mount, const char *path, int truncate);
+
+    int  (*stat)(fs_mount_t *mount, const char *path, fs_file_info_t *info);
+    int  (*file_exists)(fs_mount_t *mount, const char *path);
+    int  (*directory_exists)(fs_mount_t *mount, const char *path);
+    int  (*list_directory)(fs_mount_t *mount, const char *path);
+
+    int  (*mkdir)(fs_mount_t *mount, const char *path);
+    int  (*rmdir)(fs_mount_t *mount, const char *path);
+    int  (*unlink)(fs_mount_t *mount, const char *path);
+    int  (*rename)(fs_mount_t *mount, const char *old_path,
+                   const char *new_path);
+
+    fs_dir_t *(*opendir)(fs_mount_t *mount, const char *path);
+    int       (*readdir)(fs_dir_t *dir, fs_dirent_t *entry);
+    void      (*closedir)(fs_dir_t *dir);
+} fs_ext_driver_ops_t;
 ```
+
+### Semantics
+
+- `probe` returns 1 if the driver recognizes the partition, 0 otherwise.
+- `mount` fills `mount->ext_ctx` and any other fields it needs. The core fills
+  `mount->ext_ops` and `mount->ext_name`.
+- `unmount` is optional; if NULL the core just drops the mount.
+- `write_file`, `create_file`, `mkdir`, `rmdir`, `unlink`, and `rename` are optional.
+  A NULL write hook makes the filesystem read-only.
+- Paths passed to the driver are real filesystem paths such as `/ModuOS/...`. The `$/...`
+  namespace router is handled above the driver layer.
 
 ## Data Structures
 
@@ -51,61 +79,116 @@ int fs_directory_exists(int handle, const char *path);
 
 ```c
 typedef struct {
-    char name[260];           // Filename
-    uint32_t size;            // Size in bytes
-    int is_directory;         // 1=directory, 0=file
-    uint32_t cluster;         // FS-specific data
+    char     name[260];
+    uint32_t size;
+    int      is_directory;
+    uint32_t cluster;      /* FAT32 cluster or ISO9660 extent */
 } fs_file_info_t;
 ```
+
+### Mount
+
+```c
+typedef struct {
+    fs_type_t type;
+    int       handle;
+    int       valid;
+
+    const struct fs_ext_driver_ops *ext_ops;
+    void     *ext_ctx;
+    char      ext_name[16];
+} fs_mount_t;
+```
+
+### Filesystem Types
+
+```c
+typedef enum {
+    FS_TYPE_UNKNOWN  = 0,
+    FS_TYPE_FAT32    = 1,
+    FS_TYPE_ISO9660  = 2,
+    FS_TYPE_EXTERNAL = 3,
+    FS_TYPE_MDFS     = 4
+} fs_type_t;
+```
+
+External drivers (FAT16, ext2, ...) mount as `FS_TYPE_EXTERNAL` with `ext_ops` set.
+
+## Kernel-Side API
+
+```c
+int  fs_register_driver(const char *name, const fs_ext_driver_ops_t *ops);
+int  fs_ext_mkfs(const char *driver_name, int vdrive_id,
+                 uint32_t partition_lba, uint32_t partition_sectors,
+                 const char *volume_label);
+
+int  fs_mount_drive(int vdrive_id, uint32_t partition_lba, fs_type_t type);
+int  fs_unmount_slot(int slot);
+fs_mount_t *fs_get_mount(int slot);
+
+int  fs_read_file(fs_mount_t *mount, const char *path, void *buffer,
+                  size_t buffer_size, size_t *bytes_read);
+int  fs_write_file(fs_mount_t *mount, const char *path,
+                   const void *buffer, size_t size);
+int  fs_stat(fs_mount_t *mount, const char *path, fs_file_info_t *info);
+int  fs_file_exists(fs_mount_t *mount, const char *path);
+
+int  fs_list_directory(fs_mount_t *mount, const char *path);
+int  fs_mkdir(fs_mount_t *mount, const char *path);
+int  fs_rmdir(fs_mount_t *mount, const char *path);
+int  fs_unlink(fs_mount_t *mount, const char *path);
+int  fs_rename(fs_mount_t *mount, const char *old_path, const char *new_path);
+
+fs_dir_t *fs_opendir(fs_mount_t *mount, const char *path);
+int       fs_readdir(fs_dir_t *dir, fs_dirent_t *entry);
+void      fs_closedir(fs_dir_t *dir);
+```
+
+The mount table has `MAX_MOUNTS` (26) slots. `fs_mount_drive(..., FS_TYPE_UNKNOWN)`
+auto-detects by probing every registered driver.
 
 ## Example: Minimal Filesystem
 
 ```c
-// myfs.h
-#ifndef MYFS_H
-#define MYFS_H
-
-int myfs_mount(int drive_index, uint32_t partition_lba);
-int myfs_unmount(int handle);
-int myfs_read_file(int handle, const char *path, void *buffer, 
-                   size_t buffer_size, size_t *bytes_read);
-
-#endif
-
-// myfs.c
-int myfs_mount(int drive_index, uint32_t partition_lba) {
-    // 1. Read filesystem metadata
-    // 2. Validate filesystem
-    // 3. Allocate handle
-    // 4. Return handle
+static int myfs_probe(int vdrive_id, uint32_t partition_lba) {
+    uint8_t sector[512];
+    if (vdrive_read_sector(vdrive_id, partition_lba, sector) != 0) {
+        return 0;
+    }
+    return memcmp(sector + 3, "MYFS", 4) == 0;
 }
 
-int myfs_read_file(int handle, const char *path, void *buffer,
-                   size_t buffer_size, size_t *bytes_read) {
-    // 1. Parse path
-    // 2. Locate file in filesystem
-    // 3. Read file data
-    // 4. Copy to buffer
-    // 5. Return bytes read
-}
-```
+static int myfs_mount(int vdrive_id, uint32_t partition_lba,
+                      fs_mount_t *mount) {
+    myfs_ctx_t *ctx = kmalloc(sizeof(*ctx));
+    if (!ctx) return -ENOMEM;
 
-## Registering Filesystem
+    ctx->vdrive_id = vdrive_id;
+    ctx->partition_lba = partition_lba;
+    /* read superblock, validate, cache metadata */
 
-Add to `fs.c`:
-```c
-switch (type) {
-    case FS_TYPE_FAT32:
-        return fat32_mount(drive_index, partition_lba);
-    case FS_TYPE_ISO9660:
-        return iso9660_mount(drive_index, partition_lba);
-    case FS_TYPE_MYFS:
-        return myfs_mount(drive_index, partition_lba);
+    mount->ext_ctx = ctx;
+    return 0;
 }
+
+static int myfs_read_file(fs_mount_t *mount, const char *path,
+                          void *buffer, size_t buffer_size,
+                          size_t *bytes_read) {
+    myfs_ctx_t *ctx = mount->ext_ctx;
+    /* resolve path, read extents, copy into buffer */
+    return 0;
+}
+
+static const fs_ext_driver_ops_t g_myfs_ops = {
+    .probe     = myfs_probe,
+    .mount     = myfs_mount,
+    .read_file = myfs_read_file,
+};
 ```
 
 ## Next Steps
 
 - [File Systems](File-Systems.md) - Filesystem overview
 - [MDFS](MDFS/Overview.md) - MDFS-specific documentation
+- [Driver API](Driver-API.md) - SQRM module SDK
 - [Storage Drivers](Storage-Drivers.md) - Storage access

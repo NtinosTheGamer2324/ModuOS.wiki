@@ -1,74 +1,100 @@
 # Games
 
-ModuOS includes several built-in games for entertainment and demonstration.
+ModuOS includes a collection of graphical games and demos in `/Apps`. Launch them by name from
+Zenith 5.1:
 
-## Game Menu
-
-**Access**: Type `game` in the shell
-
-**Menu**:
 ```
-1. Raycaster FPS
-2. Eat Fruit (Snake)
-3. Stack Blocks
-4. Vertical Ping Pong
-5. Mine Sweeper
+/]> raygfx
 ```
 
-## Raycaster FPS
+Most graphical games need a working framebuffer and a keyboard or mouse. Controls are shown
+in-game; `Esc` generally exits a game or demo.
 
-A first-person perspective game using raycasting technique.
+## Action and Arcade
 
-**Controls**:
-- Arrow Keys: Move and rotate
-- ESC: Exit
+### raygfx
+Raycaster first-person shooter. Uses the MVC3 graphics path for a textured, first-person view.
 
-**Description**: Navigate a 3D maze rendered in ASCII/text mode.
+**Launch**: `raygfx`
 
-## Eat Fruit (Snake)
+### neontank
+Top-down tank combat game with a neon visual style.
 
-Classic snake game.
+**Launch**: `neontank`
 
-**Controls**:
-- Arrow Keys: Change direction
-- ESC: Exit
+### shooter
+Vertical shooter demo.
 
-**Objective**: Eat fruit to grow longer without hitting walls or yourself.
+**Launch**: `shooter`
 
-## Stack Blocks
+### spacewar
+Space combat game inspired by the classic vector arcade title.
 
-Block stacking puzzle game.
+**Launch**: `spacewar`
 
-**Controls**:
-- Left/Right Arrows: Move block
-- Down Arrow: Fast drop
-- Space: Rotate
-- ESC: Exit
+### breakout
+Breakout-style brick breaker.
 
-**Objective**: Stack blocks and clear lines.
+**Launch**: `breakout`
 
-## Vertical Ping Pong
+### pong
+Pong variant.
 
-Pong variant with vertical orientation.
+**Launch**: `pong`
 
-**Controls**:
-- W/S: Left paddle
-- Up/Down Arrows: Right paddle
-- ESC: Exit
+### platformer
+Side-scrolling platformer demo.
 
-**Objective**: Score points by getting the ball past opponent's paddle.
+**Launch**: `platformer`
 
-## Mine Sweeper
+### froggergfx
+Frogger-style grid game.
 
-Classic minesweeper game.
+**Launch**: `froggergfx`
 
-**Controls**:
-- Arrow Keys: Move cursor
-- Space: Reveal tile
-- F: Flag/unflag tile
-- ESC: Exit
+### teseraris
+Falling-block puzzle game.
 
-**Objective**: Reveal all non-mine tiles without triggering a mine.
+**Launch**: `teseraris`
+
+## Puzzle and Casual
+
+### snakegfx
+Classic snake game rendered graphically.
+
+**Launch**: `snakegfx`
+
+### minesgfx
+Minesweeper clone.
+
+**Launch**: `minesgfx`
+
+### maze2d
+Interactive 2D maze generator and game.
+
+**Launch**: `maze2d`
+
+### mddino
+Endless-runner game with a dinosaur sprite.
+
+**Launch**: `mddino`
+
+## Demos
+
+### screensaver
+Graphical screensaver animation.
+
+**Launch**: `screensaver`
+
+### NodGL demos
+`NodGL_demo`, `NodGL_triangle`, `NodGL_benchmark`, and `NodGL_stress_test` exercise the NodGL
+API and MVC3 rendering path.
+
+### shader_demo
+Demonstrates UMCS/MVC3 shader dispatch.
+
+### win_demo
+Demonstrates the reusable window/drawing library used by MDW applications.
 
 ## Next Steps
 

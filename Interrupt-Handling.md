@@ -5,9 +5,12 @@ ModuOS implements a complete interrupt handling system for CPU exceptions and ha
 ## Overview
 
 ```
-Hardware Event → PIC → CPU → IDT Lookup → ISR/IRQ Handler → 
-Handle Interrupt → IRET → Resume Execution
+Hardware Event → APIC/IOAPIC (or PIC fallback) → CPU → IDT Lookup →
+ISR/IRQ Handler → Handle Interrupt → IRET → Resume Execution
 ```
+
+On current hardware the kernel switches IRQ delivery from the legacy 8259 PIC to the APIC
+(IOAPIC + LAPIC) and uses the LAPIC timer for scheduling. The PIC/PIT path remains as a fallback.
 
 ## Interrupt Descriptor Table (IDT)
 
@@ -216,9 +219,23 @@ void irq_handler(registers_t *regs) {
 }
 ```
 
+## APIC / IOAPIC / LAPIC
+
+**Location**: `src/arch/AMD64/apic/`
+
+- **MADT** (`madt.c`): Parses the ACPI MADT for CPU, IOAPIC, and interrupt-source overrides
+- **LAPIC** (`lapic.c`): Per-CPU local APIC, EOI, IPIs, and the LAPIC timer
+- **IOAPIC** (`ioapic.c`): Routes PCI and legacy IRQs to CPU vectors
+- **Timer** (`timer.c`): LAPIC timer at the configured tick rate, with PIT fallback
+
+SMP reschedule IPIs use the APIC. `irq_enable_apic_backend()` switches delivery at boot; if APIC
+initialization fails, the kernel keeps using the PIC/PIT path below.
+
 ## Programmable Interrupt Controller (PIC)
 
 **File**: `src/arch/AMD64/interrupts/pic.c`
+
+The PIC is retained as a fallback for systems where the APIC is unavailable.
 
 ### 8259 PIC Architecture
 
@@ -282,13 +299,14 @@ void pic_send_eoi(int irq) {
 }
 ```
 
-## Timer (PIT)
+## Timer (PIT / LAPIC)
 
 **File**: `src/arch/AMD64/interrupts/timer.c`
 
 ### Programmable Interval Timer
 
-The PIT generates periodic interrupts for scheduling.
+The PIT provides a fallback tick when the LAPIC timer is unavailable. On APIC-capable systems
+`timer_apic_init()` programs the LAPIC timer at the configured rate.
 
 ```c
 #define PIT_CHANNEL0    0x40
@@ -317,38 +335,33 @@ void timer_handler(registers_t *regs) {
 
 ## System Calls
 
-**Vector 0x80**: Software interrupt for syscalls
+**Mechanism**: `SYSCALL`/`SYSRET` (`syscall64_entry.asm`)
 
-### Syscall Entry
+Current userland uses the fast system-call path, not `INT 0x80`. On entry the CPU loads the
+kernel CS/SS from `STAR`, the handler address from `LSTAR`, and clears `IF`/`TF` from `FMASK`.
+The kernel swaps `GS`, switches to the per-CPU kernel stack, builds an `iretq`-compatible frame,
+and calls `syscall_handler()`.
 
-**File**: `src/arch/AMD64/syscall/syscall_entry.asm`
+**File**: `src/arch/AMD64/syscall/syscall64_entry.asm`
 
 ```nasm
-global syscall_handler
-syscall_handler:
-    ; Save registers
-    push rbp
-    push rbx
-    push r12
-    push r13
-    push r14
-    push r15
-    
-    ; RAX = syscall number
-    ; RDI, RSI, RDX, RCX, R8, R9 = arguments
-    
-    call syscall_dispatch
-    
-    ; Restore registers
-    pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbx
-    pop rbp
-    
-    iretq
+syscall64_entry:
+    swapgs
+    mov [gs:48], rsp        ; save user RSP
+    mov rsp, [gs:24]        ; per-CPU kernel RSP0
+
+    push qword 0x23         ; user SS
+    push qword [gs:48]      ; user RSP
+    push r11                ; user RFLAGS
+    push qword 0x2B         ; user CS
+    push rcx                ; user RIP
+
+    ; save GPRs, then call syscall_handler
+    ; ...
 ```
+
+The legacy `INT 0x80` entry (`syscall_entry.asm`) is still present for compatibility, but the
+libc wrappers emit the `syscall` instruction.
 
 ## Interrupt Flag Management
 

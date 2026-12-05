@@ -4,185 +4,137 @@
 
 ModuOS uses the following path namespaces:
 
-- `/...` – real filesystem paths on the **currently selected mount** (boot drive by default)
-- `$/mnt/vDriveN/...` – explicit mount views (e.g. `$/mnt/vDrive0/`, `$/mnt/vDrive1/`)
-- `$/dev/...` – DevFS device nodes (e.g. `$/dev/input/kbd0`, `$/dev/graphics/video0`)
+- `/...` - real filesystem paths on the **currently selected mount** (boot drive by default)
+- `$/mnt/vDriveN/...` - explicit mount views (for example `$/mnt/vDrive0/`)
+- `$/dev/...` - DevFS device nodes (for example `$/dev/input/kbd0`)
 
 Examples:
 
 ```
-# dir /
-# dir $/mnt/vDrive0/
-# dir $/dev
+/]> ls /
+/]> ls $/mnt/vDrive0/
+/]> ls $/dev
 ```
 
-ModuOS includes a built-in shell (Zenith4) with various commands and utilities.
+The default shell is **Zenith 5.1**. It provides a small set of built-ins and executes external
+programs from `/Apps/<name>.sqr`.
 
-## Built-in Shell Commands
-
-### dir / ls
-List directory contents
-
-**Syntax**: `dir [path]` or `ls [path]`
-
-**Example**:
-```
-# dir
-# dir /ModuOS/System64
-# dir $/dev
-```
-
-Notes:
-- `/...` paths are resolved against the currently selected filesystem slot (boot drive by default).
-- `$/...` paths are routed through the virtual namespace router (DevFS, mount views, etc.).
-
-### cd
-Change current directory
-
-**Syntax**: `cd <directory>`
-
-**Example**:
-```
-# cd /ModuOS
-# cd /ModuOS/System64
-# cd $/dev
-```
-
-### cat
-Display file contents
-
-**Syntax**: `cat <file>`
-
-**Example**:
-```
-# cat /ModuOS/System64/pcname.txt
-# cat $/dev/input/kbd0
-```
-
-### echo
-Print text to console
-
-**Syntax**: `echo <text>`
-
-**Example**:
-```
-# echo Hello, ModuOS!
-```
-
-### cls / clear
-Clear the screen
-
-**Syntax**: `cls` or `clear`
-
-### mount / mount views
-
-ModuOS exposes mounted drives under the virtual namespace:
-- `$/mnt/vDrive0/`
-- `$/mnt/vDrive1/`
-- ...
-
-If the `mount` command is present, it mounts/rescans drives (implementation-defined), but user navigation is typically done via `$/mnt/vDriveN/`.
-
-**Examples**:
-```
-# dir $/mnt/
-# dir $/mnt/vDrive0/
-# cd  $/mnt/vDrive0/
-```
-
-### umount
-
-Unmount support is implementation-defined. In current builds, prefer the `$/mnt/vDriveN/` view for browsing mounts.
-
-### drives
-List all available drives
-
-**Syntax**: `drives`
-
-### memtest
-Run memory tests
-
-**Syntax**: `memtest`
-
-### zsfetch
-Display system information
-
-**Syntax**: `zsfetch`
-
-**Output**:
-- OS name and version
-- CPU information
-- Total/used/free memory
-- Uptime
-- Storage devices
-
-### game
-Launch game menu
-
-**Syntax**: `game`
-
-**Available Games**:
-1. Raycaster FPS
-2. Eat Fruit (Snake)
-3. Stack Blocks
-4. Vertical Ping Pong
-5. Mine Sweeper
-
-### exec / run
-Execute an ELF program
-
-**Syntax**: `exec <path>` or `run <path>`
-
-**Example**:
-```
-# exec /Apps/sh.sqr
-# exec /Apps/snakegfx.sqr &
-# jobs
-```
-
-### ps
-List running processes
-
-**Syntax**: `ps`
-
-### kill
-Terminate a process
-
-**Syntax**: `kill <pid>`
+## Shell Built-ins
 
 ### help
-Display help information
+Show the built-in command list.
 
 **Syntax**: `help`
 
-## Userland Programs
+### cd
+Change the current directory.
 
-### cat.sqr
-Display file contents (standalone version)
+**Syntax**: `cd <directory>`
 
-**Usage**: `cat <file>`
+**Examples**:
+```
+/]> cd /ModuOS
+/]> cd /ModuOS/System64
+/]> cd $/dev
+```
 
-### echo.sqr
-Print text (standalone version)
+### pwd
+Print the current working directory.
 
-**Usage**: `echo <text>`
+**Syntax**: `pwd`
 
-### sh.sqr
-Simple shell (alternative shell)
+### cls / clear
+Clear the screen.
 
-**Usage**: `sh`
+**Syntax**: `cls` or `clear`
 
-### memtest.sqr
-Memory testing utility
+### bg
+Run a program in the background.
 
-**Usage**: `memtest`
+**Syntax**: `bg <program> [args]`
 
-### zsfetch.sqr
-System information utility
+**Example**:
+```
+/]> bg raygfx
+[123] Background process started
+```
 
-**Usage**: `zsfetch`
+### exit
+End the shell session.
+
+**Syntax**: `exit`
+
+## External Programs
+
+Any executable in `/Apps` can be launched by name. Arguments are passed to the program.
+
+```
+/]> ls /
+/]> cat /ModuOS/System64/system.cfg
+/]> zsfetch
+/]> proc
+/]> kill <pid>
+/]> raygfx
+```
+
+### Common coreutils
+| Command | Description |
+| :--- | :--- |
+| `ls [path]` | List directory contents |
+| `cat <file>` | Display a file |
+| `cp <src> <dst>` | Copy |
+| `mv <src> <dst>` | Move or rename |
+| `rm <path>` | Remove |
+| `mkdir <dir>` | Create a directory |
+| `rmdir <dir>` | Remove a directory |
+| `touch <file>` | Create or update a file |
+| `tree [path]` | Recursive listing |
+| `uname` | System information |
+| `whoami`, `id` | Current identity |
+| `printenv` | Environment variables |
+| `time` | Current time |
+
+### Mounts and storage
+| Command | Description |
+| :--- | :--- |
+| `mount <vdrive> <lba> <type>` | Mount a filesystem |
+| `umount <slot>` | Unmount a slot |
+| `mounts` | List mounted filesystems |
+| `lsblk` | List block devices |
+| `mkfs`, `mkfs.fat32`, `mkfs.ext2` | Create a filesystem |
+| `mdparted` | Partition editor |
+
+### Processes and system
+| Command | Description |
+| :--- | :--- |
+| `proc` | List running processes |
+| `kill <pid> [signal]` | Send a signal |
+| `zsfetch` | System information |
+| `memtest` | Memory test |
+| `sysmon` | System monitor |
+| `power` | Shutdown/reboot |
+
+### Networking
+| Command | Description |
+| :--- | :--- |
+| `ping_client <host>` | ICMP echo test |
+| `dns_client <name>` | DNS lookup |
+| `http_client <url>` | HTTP test |
+| `mcurl <url>` | HTTP/HTTPS client |
+| `sshc <host>` | SSH client |
+| `sshd` | SSH daemon |
+
+### GUI and games
+Launch `mdw` for the desktop, or start a game directly:
+
+```
+/]> mdw
+/]> raygfx
+/]> snakegfx
+/]> minesgfx
+```
 
 ## Next Steps
 
-- [Applications](Applications.md) - Detailed app documentation
-- [Games](Games.md) - Game controls and features
+- [Applications](Applications.md) - Detailed application list
+- [Games](Games.md) - Game list

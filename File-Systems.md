@@ -6,7 +6,7 @@ ModuOS uses the following path namespaces:
 
 - `/...` – real filesystem paths on the **currently selected mount** (boot drive by default)
 - `$/mnt/vDriveN/...` – explicit mount views (e.g. `$/mnt/vDrive0/`, `$/mnt/vDrive1/`)
-- `$/dev/...` – DevFS device nodes (e.g. `$/dev/input/kbd0`, `$/dev/graphics/video0`)
+- `$/dev/...` – DevFS device nodes (e.g. `$/dev/input/kbd0`, `$/dev/mvc/mvi0`, `$/dev/audio/aud0`)
 
 Examples:
 
@@ -21,11 +21,13 @@ ModuOS supports multiple file systems through a unified Virtual File System (VFS
 
 ## MDFS (ModularFS)
 
-ModuOS also includes a native filesystem called **MDFS (ModularFS)**.
+ModuOS includes a native filesystem called **MDFS (ModularFS)**.
 
 - Read/write filesystem designed for ModuOS
 - EXT2-inspired metadata (inodes + bitmaps + inode table)
 - exFAT-inspired directories (entry sets + checksums)
+- NTFS-like ACL permissions
+- Implemented as the `mdfs_sqrm` module (`modules/mdfs_sqrm.c`)
 
 See: [MDFS Documentation](MDFS/) for comprehensive documentation:
 - [MDFS Overview](MDFS/Overview.md) - Architecture and design
@@ -43,28 +45,31 @@ ModuOS uses two path namespaces:
 ```
 ┌────────────────────────────────────────────────────┐
 │         Application Layer                          │
-│    fs_read_file() / fs_list_directory()           │
+│    fs_read_file() / fs_list_directory()            │
 └────────────────┬───────────────────────────────────┘
                  │
 ┌────────────────▼───────────────────────────────────┐
 │         Virtual File System (VFS)                  │
-|    - Mount slots (vDrive-backed)                  |
+│    - Mount slots (vDrive-backed)                   │
 │    - Unified file operations                       │
 │    - Path resolution                               │
-└────┬──────────────────────┬────────────────────────┘
-     │                      │
-┌────▼──────┐        ┌──────▼─────┐
-│   FAT32   │        │  ISO9660   │
-│  Driver   │        │   Driver   │
-└────┬──────┘        └──────┬─────┘
-     │                      │
-     └──────────┬───────────┘
-                │
-┌───────────────▼────────────────────────────────────┐
+└────┬───────────┬───────────┬───────────┬───────────┘
+     │           │           │           │
+┌────▼────┐ ┌────▼────┐ ┌────▼────┐ ┌────▼────┐
+│  MDFS   │ │  FAT32  │ │ ISO9660 │ │  ext2   │
+│ module  │ │ module  │ │ module  │ │ module  │
+└────┬────┘ └────┬────┘ └────┬────┘ └────┬────┘
+     └───────────┴───────────┴───────────┘
+                 │
+┌────────────────▼───────────────────────────────────┐
 │         Storage Layer                              │
-│    ATA/ATAPI  |  AHCI/SATA  |  vDrive             │
+│    ATA/ATAPI  |  AHCI/SATA  |  vDrive              │
 └────────────────────────────────────────────────────┘
 ```
+
+Filesystems can be built into the VFS or registered at runtime by SQRM modules through
+`fs_register_driver()`. The FAT32, ISO9660, MDFS, FAT16, and ext2 implementations currently live
+under `modules/`; the old in-tree `.c` files are kept as `.c.no` references.
 
 ## Virtual File System (VFS)
 
@@ -90,15 +95,20 @@ static fs_mount_t mount_table[FS_MAX_MOUNTS];  // mount slots
 
 ```c
 typedef enum {
-    FS_TYPE_UNKNOWN = 0,
-    FS_TYPE_FAT32   = 1,
-    FS_TYPE_ISO9660 = 2
+    FS_TYPE_UNKNOWN  = 0,
+    FS_TYPE_FAT32    = 1,
+    FS_TYPE_ISO9660  = 2,
+    FS_TYPE_EXTERNAL = 3,
+    FS_TYPE_MDFS     = 4
 } fs_type_t;
 ```
 
+External SQRM filesystems register an `fs_ext_driver_ops_t` table. Built-in drivers are tried
+first; external drivers are probed after that.
+
 ## FAT32 File System
 
-**Location**: `src/fs/DOS/FAT32/`
+**Location**: `modules/fatt32_sqrm.c` (legacy reference: `src/fs/DOS/FAT32/fat32.c.no`)
 
 ### Overview
 
@@ -162,7 +172,7 @@ int fat32_stat(int handle, const char *path, fs_file_info_t *info);
 
 ## ISO9660 File System
 
-**Location**: `src/fs/ISOFS/`
+**Location**: `modules/iso9660_sqrm.c` (legacy reference: `src/fs/ISOFS/iso9660.c.no`)
 
 ### Overview
 
@@ -275,18 +285,18 @@ int fs_directory_exists(fs_mount_t* mount, const char* path);
 
 ### File Descriptor Table
 
-Each process has up to **16 open files**:
+Each process has a descriptor table of up to **1024 entries**. Open file descriptions are
+heap-allocated and shared across `dup`, `fork`, and `fd_inject`, with reference counting:
 
 ```c
-typedef struct {
-    int used;                    // 1 if in use
-    fs_mount_t *mount;          // Mounted filesystem
-    char path[260];             // File path
-    uint32_t position;          // Current read/write position
-    uint32_t size;              // File size
-    int flags;                  // Open flags (read/write)
-} file_descriptor_t;
+typedef struct process {
+    /* ... */
+    struct fd_file *fd_table[PROCESS_MAX_FDS];  /* PROCESS_MAX_FDS == 1024 */
+} process_t;
 ```
+
+The VFS tracks the mount, path, offset, size, and flags in the shared open-file description
+rather than in the per-process table entry.
 
 ### Operations
 
@@ -318,7 +328,8 @@ int fd_seek(int fd, uint32_t offset, int whence);
 **Virtual namespace path**: `$/dev/input/kbd0`
 - Routed to DevFS
 
-**Relative path**: Not fully supported yet
+**Relative path**: Resolved against the process current working directory (`cwd`), including
+`.` and `..` normalization via `src/fs/path.c` and `src/fs/path_norm.c`
 
 ### Path Parsing
 

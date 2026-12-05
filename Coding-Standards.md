@@ -5,7 +5,7 @@ Code style and conventions for ModuOS development.
 ## General Principles
 
 1. **Clarity over cleverness**: Write readable code
-   - Exception: in *safety-/correctness-critical* paths (fault handling, paging/memory management, IRQ/IDT setup, context switching, etc.), prioritize **correctness and robustness** even if the implementation is more complex or “clever”. Add comments/tests where possible (examples: `src/kernel/fault.c`, `src/kernel/memory/paging.c`, `src/arch/*/interrupts/*`).
+   - Exception: in *safety-/correctness-critical* paths (fault handling, paging/memory management, IRQ/IDT setup, context switching, etc.), prioritize **correctness and robustness** even if the implementation is more complex or “clever”. Add comments/tests where possible (examples: `src/kernel/fault/fault.c`, `src/kernel/memory/paging.c`, `src/arch/*/interrupts/*`).
 2. **Consistency**: Follow existing patterns
 3. **Documentation**: Comment complex logic
 4. **Simplicity**: Keep it simple when possible
@@ -166,17 +166,18 @@ cli();  // Clear interrupt flag
 
 **Return values**:
 ```c
-// Use 0 for success, negative for errors
-#define SUCCESS  0
-#define ERROR   -1
-#define ENOMEM  -4
-#define EINVAL  -5
+// Kernel functions return 0 on success, negative -errno on failure.
+// errno constants are positive; see include/moduos/kernel/errno.h.
+#include "moduos/kernel/errno.h"
 
 int function(void) {
-    if (error_condition) {
-        return ERROR;
+    if (!ptr) {
+        return -ENOMEM;
     }
-    return SUCCESS;
+    if (bad_argument) {
+        return -EINVAL;
+    }
+    return 0;
 }
 ```
 

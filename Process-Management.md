@@ -8,7 +8,7 @@ ModuOS implements a modern preemptive multitasking system with support for both 
 
 The process management subsystem provides:
 
-- **Preemptive multitasking** with CFS (Completely Fair Scheduler)
+- **Preemptive multitasking** with HTDS (Hybrid-Tree Decay Scheduler) — a vruntime-keyed red-black tree scheduler with per-CPU runqueues and work-stealing
 - **User and kernel mode** processes with memory isolation
 - **POSIX-style process lifecycle** (fork, exec, waitpid, exit)
 - **Lazy FPU context switching** for performance
@@ -27,8 +27,9 @@ Each process is represented by a `process_t` structure containing:
 ```c
 typedef struct process {
     uint32_t pid;                    // Process ID (0 = idle, 1-255 = user processes)
-    uint32_t parent_pid;             // Parent process ID
-    int32_t pgid;                    // Process group ID (for waitpid)
+    uint32_t ppid;                   // Parent process ID
+    uint32_t pgid;                   // Process group ID
+    uint32_t sid;                    // Session ID
     char name[64];                   // Process name
     
     process_state_t state;           // Current state
@@ -41,12 +42,16 @@ typedef struct process {
     uint8_t group_count;             // Number of supplementary groups
     
     // Scheduling
-    cpu_state_t cpu_state;           // Saved register state
+    cpu_context_t context;           // Saved register state
+    rbtree_node_t sched_node;        // Embedded HTDS runqueue node
+    uint64_t vruntime;               // Virtual runtime
+    int nice;                        // Nice value (-20 to +19)
+    uint32_t weight;                 // Weight derived from nice
     uint8_t fpu_state[512] __attribute__((aligned(16)));  // FPU/SSE state
     
     // Memory management
     uint64_t page_table;             // CR3 value (page table physical address)
-    void *kernel_stack;              // Kernel-mode stack (8KB)
+    void *kernel_stack;              // Kernel-mode stack (16KB)
     void *user_stack;                // User-mode stack base
     
     // User memory regions
@@ -71,27 +76,28 @@ typedef struct process {
     int is_user;                     // 1 = user mode, 0 = kernel mode
     
     // File descriptors
-    void *fd_table[16];              // Open file handles
-    
-    // CFS scheduler fields
-    uint64_t vruntime;               // Virtual runtime (for fairness)
-    uint64_t sum_exec_runtime;       // Total CPU time used
+    struct fd_file *fd_table[PROCESS_MAX_FDS];  // PROCESS_MAX_FDS == 1024
+
+    // Scheduling accounting
     uint64_t exec_start;             // When current timeslice started
-    int nice;                        // Nice value (-20 to +19)
-    uint32_t weight;                 // Scheduling weight (derived from nice)
-    
+    uint64_t total_time;             // Total CPU time used
+    int cpu;                         // Owning runqueue (SMP)
+    volatile int need_resched;
+    volatile int on_cpu;             // Currently executing on a CPU
+
     // Arguments and environment
     int argc;                        // Argument count
     char **argv;                     // Argument vector
     int envc;                        // Environment count
     char **envp;                     // Environment vector
-    
+
     // Filesystem context
-    char cwd[256];                   // Current working directory
+    char cwd[PROCESS_MAX_PATH];      // Current working directory
     int current_slot;                // Active mount slot
-    
-    // Linked list
-    struct process *next;            // Ready queue link
+
+    // Sleep/wakeup
+    void *wait_channel;              // Channel process is sleeping on
+    uint32_t sleep_ticks;            // Ticks remaining (timer sleep)
 } process_t;
 ```
 
@@ -126,20 +132,24 @@ typedef struct {
 } cpu_state_t;
 ```
 
-This layout **must match** `context_switch.asm` exactly. The `rflags` field preserves the interrupt enable flag across context switches.
+This layout **must match** `context_switch_new.asm` exactly. The `rflags` field preserves the interrupt enable flag across context switches.
 
 ---
 
-## Scheduler: CFS (Completely Fair Scheduler)
+## Scheduler: HTDS (Hybrid-Tree Decay Scheduler) 
 
-ModuOS uses a Linux-inspired CFS algorithm for fair CPU time distribution.
+ModuOS uses a per-CPU red-black tree scheduler (HTDS) for fair CPU time distribution. Each CPU owns its own vruntime-keyed tree, and work-stealing moves the least-run task from the busiest runqueue to an idle one.
 
 ### Key Concepts
 
-- **vruntime**: Virtual runtime tracking how much CPU time a process has used (adjusted by weight)
-- **Weight**: Derived from nice value - lower nice = higher weight = more CPU time
-- **Time slices**: Calculated proportionally based on weight
-- **Red-black tree simulation**: Ready queue sorted by vruntime (lowest first)
+- **vruntime**: Virtual runtime tracking how much CPU time a process has used (adjusted by weight). The scheduler always picks the process with the **lowest** vruntime.
+- **Weight**: Derived from nice value — lower nice = higher weight = more CPU time. The static table maps nice to weight (see table below).
+- **Per-CPU runqueues**: Each CPU has its own embedded red-black tree (`sched_state.root[cpu]`); no global tree. This avoids cross-CPU locking on the hot path.
+- **Work-stealing**: If a CPU has no runnable task, it steals the least-run task (minimum vruntime) from the busiest online queue under the global scheduler lock.
+- **Stall detector**: Periodically checks each CPU; if one has queued work but has not run `schedule()` for ~6 seconds, it dumps the run queue state.
+- **MIN_GRANULARITY_NS**: A minimum 750µs vruntime charge on voluntary yield so a process that yields quickly cannot be immediately re-preempted by a peer at equal vruntime.
+- **Wakeup bonus** (`SCHED_WAKEUP_BONUS_NS`): A one-time vruntime discount applied when waking a sleeping process, so recently-woken work gets priority.
+- **Idle processes**: PID 0 is the BSP idle; per-CPU AP idle contexts exist for application processors whose runqueues have drained.
 
 ### Nice Values and Weights
 
@@ -153,18 +163,21 @@ ModuOS uses a Linux-inspired CFS algorithm for fair CPU time distribution.
 
 ### Scheduling Algorithm
 
-1. **Tick update**: Update current process vruntime based on time used and weight
-2. **Time slice check**: If current process exceeded its fair share, request reschedule
-3. **Schedule**: Pick process with lowest vruntime from ready queue
-4. **Enqueue old**: If old process is still runnable, add back to queue sorted by vruntime
-5. **Context switch**: Save old context, load new context, switch CR3 and TSS
+1. **Tick update** (~1 kHz): `scheduler_tick()` calls `sched_update_curr(p, TICK_NS, cpu)` which adds `(delta_ns * NICE_0_WEIGHT) / weight` to the currently running process's vruntime, then calls `sched_update_min_vruntime(cpu)` to keep the per-CPU min-vruntime floor non-decreasing.
+2. **Schedule** (`schedule()`): Acquires the global `sched_lock`, then:
+   a. If the previous process is still running on this CPU, charge a minimum granularity's worth of vruntime and re-insert it into the runqueue as `READY`.
+   b. Walk left from the root of this CPU's tree to find the process with the minimum vruntime (`sched_pick_runnable`).
+   c. If no local runnable process exists, attempt work-stealing: find the CPU with the most runnable tasks and steal its minimum-vruntime task.
+   d. Remove the selected task from its runqueue (`rbtree_remove`), assign it to the current CPU, apply the wakeup bonus if applicable, and update the per-CPU min_vruntime floor.
+3. **Context switch**: Save old context, load new context, switch CR3 and TSS RSP0.
+4. **Voluntary yield** (`yield()`): Marks `need_resched = 1`; on the next IRQ/tick, the scheduler will re-evaluate.
 
 ```c
-vruntime_delta = (time_used * NICE_0_LOAD) / process_weight;
-vruntime += vruntime_delta;
+// Tick update (scheduler_tick, ~1 kHz):
+p->vruntime += (delta_ns * NICE_0_WEIGHT) / sched_process_weight(p);
 
-time_slice = (SCHED_LATENCY * process_weight) / total_weight;
-if (time_slice < MIN_GRANULARITY) time_slice = MIN_GRANULARITY;
+// Voluntary yield adds MIN_GRANULARITY_NS worth of vruntime:
+prev->vruntime += (MIN_GRANULARITY_NS * NICE_0_WEIGHT) / sched_process_weight(prev);
 ```
 
 ---
@@ -179,7 +192,7 @@ Created with `process_create()` or `process_create_with_args()`:
 process_t *proc = process_create_with_args("myproc", entry_func, priority, argc, argv);
 ```
 
-- Allocates PID, kernel stack (8KB)
+- Allocates PID and a 16KB kernel stack
 - Uses global kernel page table (shared CR3)
 - Runs in ring 0 with full privileges
 - Used for: kernel threads, init process, built-in shell
@@ -195,7 +208,7 @@ User processes:
 - Run in ring 3 (unprivileged)
 - Have separate page table (per-process CR3)
 - Memory isolated: 0x0000400000-0x00007FFFFFFFFFFF user space
-- Kernel stack (8KB) mapped in both user and kernel page tables for IRQ handling
+- Kernel stack (16KB) mapped for IRQ and syscall handling
 
 ---
 
@@ -262,22 +275,23 @@ If parent exits before child:
 
 ## Context Switching
 
-Context switching is implemented in assembly (`context_switch.asm`) with C wrapper:
+Context switching is implemented in `context_switch_new.asm` with C wrapper
+(`switch_to` in `scheduler.c`). The register layout matches `cpu_context_t`
+(aka `cpu_state_t`). The FPU state is lazily saved on first use after a
+switch.
 
 ```c
-void context_switch(cpu_state_t *old_state, cpu_state_t *new_state,
-                   void *old_fpu_state, void *new_fpu_state);
+void switch_to(process_t *prev, process_t *next);
 ```
 
 ### Steps
 
-1. **Disable interrupts** (`cli`) to prevent IRQs during switch
-2. **Save old context**: Push r15, r14, r13, r12, rbx, rbp, rip, rsp, rflags
-3. **Switch CR3**: Load new process page table
-4. **Update TSS RSP0**: Set kernel stack for syscall/IRQ entry
-5. **Lazy FPU**: Set TS flag if FPU not owned by new process
-6. **Restore new context**: Pop rflags, rsp, rip, rbp, rbx, r12, r13, r14, r15
-7. **Return**: Jump to new RIP with interrupts restored by rflags
+1. **Save CR3**: Save current CR3 into `prev->page_table` before switching
+2. **Update TSS**: Set TSS kernel stack pointer for the incoming process (only if kernel stack is in higher-half)
+3. **Lazy FPU**: Call `fpu_lazy_on_context_switch(next)` to set CR0.TS before CR3 switch
+4. **TLS base**: Reload FS base MSR if the incoming thread's `fs_base` differs
+5. **Call `context_switch_asm`**: Save old context (r15, r14, r13, r12, rbx, rbp, rip, rsp, rflags), switch CR3 if needed, restore new context
+6. **Interrupts**: Restored by `popfq` when new context's rflags are popped
 
 ---
 
@@ -357,37 +371,38 @@ Process groups (PGID) allow waiting for groups of related processes:
 
 ## File Descriptors
 
-Each process has a file descriptor table `fd_table[16]`:
+Each process has a descriptor table of `PROCESS_MAX_FDS` (1024) entries:
 
 - **0**: stdin
 - **1**: stdout
 - **2**: stderr
-- **3-15**: Open files
+- **3-1023**: Open files
 
-File descriptors are inherited across `fork()` but closed/reset on `exec()`.
+Descriptors reference shared open-file descriptions with reference counting. They are inherited
+across `fork()`; `execve()` preserves the descriptor table unless close-on-exec is set.
 
 ---
 
 ## Syscalls
 
-Processes interact with the kernel via syscalls (INT 0x80):
+Processes interact with the kernel through the `SYSCALL`/`SYSRET` fast path:
 
 | Syscall | Description |
 |---------|-------------|
 | `SYS_EXIT` | Exit process with status code |
-| `SYS_FORK` | Create child process (duplicate) |
+| `SYS_FORK` | Create child process |
 | `SYS_EXECVE` | Replace process image with new program |
-| `SYS_WAITPID` | Wait for child process to exit |
-| `SYS_GETPID` | Get current process ID |
-| `SYS_GETPPID` | Get parent process ID |
-| `SYS_GETUID` | Get user ID |
-| `SYS_SETUID` | Set user ID (requires root) |
-| `SYS_GETGID` | Get group ID |
-| `SYS_SETGID` | Set group ID (requires root) |
+| `SYS_WAIT` / `SYS_WAITX` | Wait for a child process |
+| `SYS_GETPID` / `SYS_GETPPID` | Get process and parent IDs |
+| `SYS_GETTID` | Get thread ID |
+| `SYS_GETUID` / `SYS_SETUID` | Get/set user ID |
+| `SYS_GETGID` / `SYS_SETGID` | Get/set group ID |
 | `SYS_SBRK` | Grow/shrink heap |
-| `SYS_MMAP` | Map memory region |
+| `SYS_MMAP` / `SYS_MUNMAP` | Map/unmap memory |
+| `SYS_THREAD_CREATE` / `SYS_THREAD_JOIN` | Thread lifecycle |
+| `SYS_FUTEX` | Futex wait/wake |
 | `SYS_YIELD` | Voluntarily yield CPU |
-| `SYS_SLEEP` | Sleep for milliseconds |
+| `SYS_SLEEP` | Sleep for a number of seconds |
 
 ---
 
@@ -397,7 +412,7 @@ The global process table `process_table[256]` stores all active processes:
 
 - **PID 0**: Idle process (runs when no other process is ready)
 - **PID 1-255**: User/kernel processes
-- Protected by RWLock for concurrent access
+- Protected by a process-table lock for concurrent access
 
 ---
 
@@ -405,7 +420,9 @@ The global process table `process_table[256]` stores all active processes:
 
 ModuOS process management provides:
 
-✅ Modern CFS scheduler for fair CPU distribution  
+✅ Modern HTDS (red-black tree vruntime) scheduler for fair CPU distribution  
+✅ Per-CPU runqueues with work-stealing and idle CPU handling  
+✅ Stall detector for SMP runqueue monitoring  
 ✅ User/kernel mode isolation with separate address spaces  
 ✅ POSIX-compatible fork/exec/waitpid  
 ✅ Lazy FPU switching for performance  

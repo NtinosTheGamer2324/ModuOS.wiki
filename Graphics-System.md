@@ -56,25 +56,39 @@ Bit 15:     Blink attribute
 
 ### VGA API
 
+**Header**: `include/moduos/drivers/graphics/VGA.h`
+
 ```c
-// Initialize VGA
-void VGA_init(void);
+/* Mode / framebuffer */
+framebuffer_mode_t VGA_GetFrameBufferMode(void);
+void VGA_SetFrameBuffer(const framebuffer_t *fb);
+int  VGA_GetFrameBuffer(framebuffer_t *out);
+void VGA_ClearFrameBuffer(uint32_t color);
+void VGA_ReinitFrameBufferConsole(void);
+void VGA_ForceRedrawConsole(void);
 
-// Clear screen
-void VGA_clear_screen(void);
+/* Text output */
+void VGA_WriteChar(char c);
+void VGA_Write(const char *str);
+void VGA_WriteN(const char *buf, size_t count);
+void VGA_Writef(const char *fmt, ...);
+void VGA_Clear(void);
+void VGA_Backspace(void);
 
-// Print string
-void VGA_print(const char *str);
+/* Cursor / colors */
+void VGA_GetCursorPosition(int *row, int *col);
+void VGA_SetCursorPosition(int row, int col);
+void VGA_SetTextColor(uint8_t fg, uint8_t bg);
+void VGA_ResetTextColor(void);
 
-// Print with color
-void VGA_print_color(const char *str, uint8_t color);
-
-// Set cursor position
-void VGA_set_cursor(int x, int y);
-
-// Get cursor position
-void VGA_get_cursor(int *x, int *y);
+/* TTY text-cell backend */
+void VGA_DrawCell(int row, int col, uint32_t cp,
+                  uint8_t fg, uint8_t bg, uint8_t flags);
+void VGA_ScrollCells(int top, int bot, int lines, uint8_t bg);
 ```
+
+The TTY layer can take ownership of the display with `VGA_SetConsoleOwned(true)`;
+legacy `VGA_Write*` output then becomes a no-op while kernel messages still go to COM1.
 
 ## Framebuffer Graphics (SQRM GPU Modules)
 

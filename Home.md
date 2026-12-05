@@ -2,6 +2,8 @@
 
 Welcome to the **ModuOS** documentation wiki! ModuOS is a hobby 64-bit operating system written in C and x86-64 assembly, designed for learning operating system development and experimentation.
 
+**Current release:** ModuOS 0.6.8 (*bruh*, build 69), November 2026.
+
 ## 📚 Documentation Sections
 
 ### Getting Started
@@ -19,7 +21,7 @@ Welcome to the **ModuOS** documentation wiki! ModuOS is a hobby 64-bit operating
 - [System Calls](System-Calls.md) - Syscall interface and implementation
 
 ### Subsystems
-- [File Systems](File-Systems.md) - FAT32, ISO9660, MDFS, and VFS layer
+- [File Systems](File-Systems.md) - MDFS, FAT32, ISO9660, ext2, and VFS layer
 - **[MDFS (ModularFS)](MDFS/MDFS-Introduction.md)** - Native filesystem - **See MDFS subfolder for detailed docs**
   - [Overview](MDFS/Overview.md)
   - [ACL Permissions](MDFS/ACL-Permissions.md) - NTFS-like access control
@@ -39,8 +41,9 @@ Welcome to the **ModuOS** documentation wiki! ModuOS is a hobby 64-bit operating
 ### User Guide
 - [Shell Commands](Shell-Commands.md) - Built-in and userland commands
 - [Applications](Applications.md) - Available applications
-- [SQR / SQRM / SQRL Formats](SQRELf-Formats.md) - What .sqr/.sqrm/.sqrl mean (SQRELF)
+- [SQR / SQRM / SQRL Formats](SQRELF-Formats.md) - What .sqr/.sqrm/.sqrl mean (SQRELF)
 - [Games](Games.md) - Built-in games documentation
+- [Version History](Version-History.md) - Every release from prototype to 0.6.8
 
 ### API Reference
 - [Kernel API](Kernel-API.md) - Internal kernel functions

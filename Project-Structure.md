@@ -7,26 +7,38 @@ Overview of the ModuOS source code organization.
 ```
 ModuOS/
 ├── buildenv/              # Docker build environment
-│   └── Dockerfile
 ├── include/               # Header files
 │   └── moduos/
-│       ├── arch/          # Architecture-specific headers
+│       ├── arch/          # Architecture-specific headers (AMD64)
 │       ├── drivers/       # Driver headers
 │       ├── fs/            # Filesystem headers
-│       └── kernel/        # Kernel headers
-├── src/                   # Source code
-│   ├── arch/              # Architecture-specific code
-│   ├── drivers/           # Hardware drivers
-│   ├── fs/                # Filesystem implementations
-│   └── kernel/            # Core kernel
-├── targets/               # Build targets
-│   └── AMD64/
-│       ├── iso/           # ISO filesystem layout
-│       └── linker.ld      # Linker script
-├── userland/              # User-space programs
-├── LICENSES/              # Third-party licenses
+│       ├── kernel/        # Kernel subsystem headers
+│       ├── lib/           # Kernel libraries (ILIB)
+│       └── usbmaster/     # USB host-controller API
+├── src/                   # Kernel source
+│   ├── arch/AMD64/        # Boot, GDT, IDT, APIC, SMP, syscalls
+│   ├── drivers/           # ATA, AHCI, VGA, PCI, ACPI, input, RTC
+│   ├── fs/                # VFS, DevFS, UserFS, HVFS, path handling
+│   └── kernel/            # Memory, process, TTY, IPC, SQRM, syscalls
+├── modules/               # SQRM loadable modules
+│   ├── NET/               # e1000 and RTL8168 drivers
+│   ├── QXL/               # QXL GPU driver
+│   ├── VMSVGA/            # VMware SVGA GPU driver
+│   └── *_sqrm.c           # Filesystems, audio, USB, GPU, services
+├── sdk/                   # SQRM SDK and templates
+├── userland/              # User-space programs and libc
+│   ├── coreutils/         # ls, cat, cp, mv, mount, ...
+│   ├── libc/              # ModuOS libc
+│   └── thirdparty/        # Vendored third-party code (miniz)
+├── targets/AMD64/         # Build target
+│   ├── iso/               # ISO filesystem layout
+│   └── linker.ld          # Kernel linker script
+├── tools/                 # Build, image, and font tooling
+├── wiki-repo/             # Documentation wiki source
+├── LICENSES/              # Third-party licenses and CLA
 ├── Makefile               # Build system
 ├── run.bat                # Build and run script
+├── setup.bat              # Environment bootstrap
 └── readme.md              # Project README
 ```
 
@@ -36,120 +48,95 @@ ModuOS/
 
 ```
 arch/AMD64/
-├── boot/                  # Boot code
-│   ├── header.asm         # Multiboot2 header
-│   ├── main.asm           # 32-bit bootstrap
-│   └── main64.asm         # 64-bit entry
-├── interrupts/            # Interrupt handling
-│   ├── fault.asm          # CPU exception handlers
-│   ├── idt.c              # IDT setup
-│   ├── irq.c              # Hardware interrupts
-│   ├── isr.asm            # Interrupt service routines
-│   ├── pic.c              # PIC driver
-│   └── timer.c            # PIT timer
-└── syscall/               # System call handling
-    ├── context_switch.asm # Process switching
-    └── syscall_entry.asm  # Syscall entry point
+├── boot/                  # Multiboot2 header and long-mode entry
+│   ├── header.asm
+│   ├── main.asm
+│   └── main64.asm
+├── apic/                  # MADT, LAPIC, IOAPIC
+├── interrupts/            # IDT, ISR, IRQ, PIC, PIT
+├── smp/                   # AP trampoline
+├── syscall/               # SYSCALL/SYSRET entry and context switch
+├── user/                  # Ring 3 entry trampoline
+├── cpu.c                  # CPU feature setup
+├── cpu_features.c
+└── gdt.c
 ```
 
 ### Kernel Core (`src/kernel/`)
 
 ```
 kernel/
-├── kernel.c               # Main kernel entry
-├── panic.c                # Kernel panic handler
-├── exec.c                 # Program execution
-├── fault.c                # Fault handling
-├── md64api.c              # System API
-├── memory/                # Memory management
-│   ├── kheap.c            # Kernel heap
-│   ├── memory.c           # Memory initialization
-│   ├── multiboot2.c       # Multiboot2 parsing
-│   ├── paging.c           # Virtual memory
-│   ├── phys.c             # Physical allocator
-│   └── string.c           # String operations
-├── process/               # Process management
-│   └── process.c          # Scheduler and processes
-├── syscall/               # System calls
-│   └── syscall.c          # Syscall dispatcher
-├── shell/                 # Built-in shell
-│   ├── zenith4.c          # Main shell
-│   ├── helpers.c          # Shell utilities
-│   ├── art.c              # ASCII art
-│   └── legacy/
-│       └── MSDOS.c        # Legacy DOS commands
-├── applications/          # Built-in apps
-│   └── rl-clock.c         # Real-time clock app
-├── games/                 # Built-in games
-│   ├── game_menu.c        # Game selector
-│   ├── eatfruit.c         # Snake game
-│   ├── mine_sweep.c       # Minesweeper
-│   ├── RaycasterFPS.c     # FPS game
-│   ├── stackblocks.c      # Puzzle game
-│   └── verticalpingpong.c # Pong game
-├── COM/                   # Serial port
-│   └── com.c              # COM driver
+├── boot/                  # ACPI boot, boot screen, SMBIOS
+├── core/                  # kernel.c, mdinit.c, panic, SMP, preempt
+├── debug/                 # Debug and HID debug output
+├── drivers/               # Block device, DMA, GPU core, audio glue
 ├── events/                # Event system
-│   └── events.c           # Event handling
-├── io/                    # I/O operations
-│   └── io.c               # Port I/O
-└── loader/                # Program loader
-    └── elf.c              # ELF loader
+├── exec/                  # Program execution wrappers
+├── fault/                 # Fault handling and lazy FPU
+├── io/                    # Port I/O
+├── ipc/                   # Shared memory
+├── lib/ilib/              # In-kernel compression and asset library
+├── loader/                # ELF loader and dynamic-link info
+├── memory/                # phys, paging, kheap, usercopy, fork memory
+├── modules/               # SQRM loader
+├── power/                 # Shutdown/reboot
+├── process/               # HTDS scheduler, processes, threads, signals
+├── security/              # User identity
+├── syscall/               # Syscall dispatcher and implementations
+├── tty/                   # TTY, PTY, virtual consoles
+└── COM/                   # Serial ports
 ```
 
 ### Drivers (`src/drivers/`)
 
 ```
 drivers/
-├── Drive/                 # Storage drivers
-│   ├── vDrive.c           # Virtual drive layer
-│   ├── ATA/
-│   │   ├── ata.c          # ATA/IDE driver
-│   │   └── atapi.c        # ATAPI (CD-ROM)
-│   └── SATA/
-│       ├── AHCI.c         # AHCI controller
-│       └── SATA.c         # SATA driver
-├── graphics/              # Built-in graphics drivers
-│   ├── VGA.c              # VGA text mode
-│   └── fb_console.c       # Framebuffer console (text on pixel framebuffer)
-
-modules/
-├── QXL/                    # QXL SQRM GPU driver
-├── VMSVGA/                 # VMware SVGA SQRM GPU driver
-└── md_vga_compatible_display_sqrm.c  # VGA-compatible SQRM GPU driver (fallback)
-├── input/                 # Input drivers
-│   ├── input.c            # Input abstraction
-│   └── ps2/
-│       └── ps2.c          # PS/2 keyboard/mouse
-├── PCI/                   # PCI subsystem
-│   └── pci.c              # PCI enumeration
-├── power/                 # Power management
-│   └── ACPI.c             # ACPI driver
-├── Time/                  # Time/clock
-│   └── RTC.c              # Real-time clock
-└── USB/                   # USB subsystem
-    ├── usb.c              # USB core
-    ├── Classes/
-    │   ├── hid.c          # HID devices
-    │   └── hub.c          # USB hubs
-    └── Controllers/
-        ├── uhci.c         # UHCI controller
-        ├── ohci.c         # OHCI controller
-        └── ehci.c         # EHCI controller
+├── Drive/
+│   ├── vDrive.c           # Unified virtual drive layer
+│   ├── ATA/               # ATA and ATAPI
+│   └── SATA/              # AHCI, SATA, SATAPI
+├── graphics/              # VGA, framebuffer console, fonts
+├── input/                 # Input abstraction and PS/2
+├── PCI/                   # PCI enumeration
+├── power/                 # ACPI and PM timer
+└── Time/                  # RTC
 ```
 
 ### File Systems (`src/fs/`)
 
 ```
 fs/
-├── fs.c                   # VFS layer
+├── fs.c                   # VFS core and mount slots
 ├── fd.c                   # File descriptors
-├── hvfs.c                 # High-level VFS
-├── DOS/
-│   └── FAT32/
-│       └── fat32.c        # FAT32 implementation
-└── ISOFS/
-    └── iso9660.c          # ISO9660 (CD-ROM)
+├── devfs.c                # DevFS
+├── userfs.c               # IPC-backed UserFS
+├── hvfs.c / hvfs_cache.c  # High-level VFS and cache
+├── path.c / path_norm.c   # Path resolution and normalization
+└── mbr_update.c           # MBR partition type updates
+```
+
+Filesystem implementations themselves are SQRM modules under `modules/`
+(`mdfs_sqrm.c`, `fatt32_sqrm.c`, `fat16_sqrm.c`, `iso9660_sqrm.c`, `ext2_sqrm.c`).
+
+### SQRM Modules (`modules/`)
+
+```
+modules/
+├── NET/                   # e1000 and RTL8168
+├── QXL/                   # QXL GPU
+├── VMSVGA/                # VMware SVGA GPU
+├── audmgr_sqrm.c          # Audio manager
+├── ext2_sqrm.c            # ext2
+├── fatt32_sqrm.c          # FAT32
+├── fat16_sqrm.c           # FAT16
+├── hid_sqrm.c             # USB HID
+├── iso9660_sqrm.c         # ISO9660
+├── mdfs_sqrm.c            # MDFS
+├── net_sqrm.c             # Networking core
+├── ramdrive_sqrm.c        # RAM disk
+├── rtc_sqrm.c             # RTC
+├── usbmaster_sqrm.c       # USB host-controller manager
+└── ...
 ```
 
 ## Header Organization
@@ -158,49 +145,48 @@ Headers follow the same structure as source files:
 
 ```
 include/moduos/
-├── arch/AMD64/interrupts/
+├── arch/AMD64/
+│   ├── apic/
+│   ├── interrupts/
+│   └── syscall/
 ├── drivers/
 │   ├── Drive/
 │   ├── graphics/
 │   ├── input/
 │   ├── PCI/
 │   ├── power/
-│   ├── Time/
-│   └── USB/
+│   └── Time/
 ├── fs/
 └── kernel/
     ├── memory/
     ├── process/
-    ├── shell/
-    └── syscall/
+    ├── syscall/
+    └── tty/
 ```
 
 ## Naming Conventions
 
 ### Files
 
-- **C files**: lowercase with underscores (`memory.c`, `fat32.c`)
+- **C files**: lowercase with underscores (`memory.c`, `mdfs_sqrm.c`)
 - **Assembly**: lowercase with underscores (`main.asm`, `isr.asm`)
-- **Headers**: lowercase matching C file (`memory.h`)
+- **Headers**: lowercase matching the C file (`memory.h`)
 
 ### Functions
 
 - **Public API**: `subsystem_operation()` format
   - Example: `process_create()`, `fs_mount_drive()`
-- **Private/Static**: `_internal_function()` or `static`
-- **Assembly**: `asm_function_name`
+- **Private/Static**: `static` functions with file-local names
 
 ### Types
 
-- **Structs**: `name_t` suffix
-  - Example: `process_t`, `fs_mount_t`
-- **Enums**: `name_t` suffix
-  - Example: `process_state_t`, `fs_type_t`
+- **Structs and enums**: `name_t` suffix
+  - Example: `process_t`, `fs_mount_t`, `fs_type_t`
 
 ### Constants
 
 - **Macros**: `UPPER_CASE_SNAKE`
-  - Example: `MAX_PROCESSES`, `PAGE_SIZE`
+  - Example: `MAX_PROCESSES`, `PAGE_SIZE`, `PROCESS_MAX_FDS`
 
 ## Build Targets
 
@@ -212,37 +198,38 @@ targets/AMD64/iso/
 │   ├── grub.cfg           # GRUB configuration
 │   └── *.pf2              # Fonts
 ├── Apps/                  # User programs
-│   ├── cat.sqr
-│   ├── echo.sqr
-│   └── sh.sqr
-├── ModuOS/
-│   ├── System64/
-│   │   ├── mdsys.sqr      # Kernel binary
-│   │   └── pcname.txt     # PC name
-│   ├── bin/               # Future system binaries
-│   ├── Modules/           # Future kernel modules
-│   └── usr/               # User directories
-└── Users/                 # User home directories
+│   ├── zenith5.1.sqr
+│   ├── ls.sqr
+│   ├── netd.sqr
+│   └── ...
+└── ModuOS/
+    ├── System64/
+    │   ├── mdsys.sqr      # Kernel ELF
+    │   ├── md/            # SQRM modules
+    │   ├── auto/          # automan scripts
+    │   └── system.cfg     # System configuration
+    └── shared/
+        ├── lib/           # Shared libraries and LD-MODUOS.SQRL
+        ├── config/        # Desktop configuration
+        └── certs/         # CA bundle
 ```
 
 ## Code Dependencies
 
-### Dependency Graph
-
 ```
-Applications/Games
+Applications / Games
         ↓
-    Syscalls
+    Syscalls (SYSCALL/SYSRET)
         ↓
    Kernel Core
         ↓
   Memory Manager ←→ Process Manager
         ↓                 ↓
-   File Systems      Scheduler
+   File Systems      HTDS Scheduler
         ↓                 ↓
-     Drivers        Context Switch
+   SQRM Modules     Context Switch
         ↓                 ↓
-    Hardware         Interrupts
+     Drivers         Interrupts / APIC
 ```
 
 ## Next Steps

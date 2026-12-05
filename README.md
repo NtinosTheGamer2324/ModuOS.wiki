@@ -2,6 +2,8 @@
 
 Welcome to the ModuOS documentation wiki! This comprehensive guide covers everything you need to know about ModuOS, from getting started to advanced kernel development.
 
+**Current release:** ModuOS 0.6.8 (*bruh*, build 69), November 2026.
+
 ## 📖 Table of Contents
 
 ### 🚀 Getting Started
@@ -26,7 +28,8 @@ Understand how ModuOS works under the hood.
 ### 💾 Subsystems
 Deep dive into specific subsystems.
 
-- **[File Systems](File-Systems.md)** - FAT32, ISO9660, and VFS layer
+- **[File Systems](File-Systems.md)** - MDFS, FAT32, ISO9660, ext2, and the VFS layer
+- **[MDFS (ModularFS)](MDFS/MDFS-Introduction.md)** - Native read/write filesystem
 - **[Device Drivers](Device-Drivers.md)** - Hardware abstraction and drivers
 - **[Storage Drivers](Storage-Drivers.md)** - ATA, ATAPI, AHCI/SATA
 - **[Graphics System](Graphics-System.md)** - VGA text mode and SQRM framebuffer GPU drivers (QXL/VMSVGA/MD-VGA)
@@ -46,7 +49,7 @@ Using ModuOS as an end-user.
 
 - **[Shell Commands](Shell-Commands.md)** - Built-in and userland commands
 - **[Applications](Applications.md)** - Available applications and tools
-- **[SQR / SQRM / SQRL Formats](SQRELf-Formats.md)** - What .sqr/.sqrm/.sqrl mean (SQRELF)
+- **[SQR / SQRM / SQRL Formats](SQRELF-Formats.md)** - What .sqr/.sqrm/.sqrl mean (SQRELF)
 - **[Games](Games.md)** - Built-in games and controls
 - **[Version History](Version-History.md)** - Every release from prototype to present
 
@@ -90,12 +93,12 @@ Programming interfaces for kernel and user-space.
 
 | Section | Status | Last Updated |
 |---------|--------|--------------|
-| Getting Started | ✅ Complete | 2025 |
-| Architecture | ✅ Complete | 2025 |
-| Subsystems | ✅ Complete | 2025 |
-| Development | ✅ Complete | 2025 |
-| User Guide | ✅ Complete | 2025 |
-| API Reference | ✅ Complete | 2025 |
+| Getting Started | ✅ Complete | 2026 |
+| Architecture | ✅ Complete | 2026 |
+| Subsystems | ✅ Complete | 2026 |
+| Development | ✅ Complete | 2026 |
+| User Guide | ✅ Complete | 2026 |
+| API Reference | ✅ Complete | 2026 |
 
 ## 🔗 External Resources
 
@@ -119,7 +122,7 @@ Programming interfaces for kernel and user-space.
 
 Found an error? Want to improve the docs?
 
-1. Documentation is in the `wiki/` folder
+1. Documentation is in the `wiki-repo/` folder
 2. Use Markdown format (`.md` files)
 3. Follow existing structure and style
 4. Submit a pull request

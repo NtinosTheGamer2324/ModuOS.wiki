@@ -21,25 +21,40 @@ qemu-system-x86_64 -cdrom dist/AMD64/kernel.iso
 ### Recommended Settings
 
 ```bash
-qemu-system-x86_64 \
-    -M pc-i440fx-6.2 \
-    -m 1024M \
-    -smp 2 \
-    -serial file:com1.log \
-    -serial file:com2.log \
-    -drive file=dist/AMD64/kernel.iso,format=raw,media=cdrom \
-    -drive id=disk,file=disk.img,if=none,format=raw \
-    -device ahci,id=ahci \
-    -device ide-hd,drive=disk,bus=ahci.0 \
+qemu-system-x86_64 ^
+    -machine pc ^
+    -cpu max ^
+    -m 4096M ^
+    -smp 2 ^
+    -display gtk ^
+    -serial file:com1.log ^
+    -serial file:com2.log ^
+    -serial file:com3.log ^
+    -audiodev dsound,id=snd0 ^
+    -device ac97,audiodev=snd0 ^
+    -netdev user,id=net0 ^
+    -device e1000,netdev=net0,id=nic0 ^
+    -drive file=dist\AMD64\kernel.iso,format=raw,media=cdrom,if=none,id=cdrom0 ^
+    -drive file=.\disk.img,format=raw,media=disk,if=none,id=disk0 ^
+    -drive file=.\ext2.img,format=raw,media=disk,if=none,id=disk1 ^
+    -drive file=.\mdfs_disk.img,format=raw,media=disk,if=none,id=disk2 ^
+    -device ahci,id=ahci0 ^
+    -device ahci,id=ahci1 ^
+    -device ide-cd,drive=cdrom0,bus=ahci1.0 ^
+    -device ide-hd,drive=disk0,bus=ahci0.1 ^
+    -device ide-hd,drive=disk1,bus=ahci0.2 ^
+    -device ide-hd,drive=disk2,bus=ahci0.3 ^
     -boot d
 ```
 
 **Options Explained**:
-- `-M pc-i440fx-6.2`: Machine type (i440FX chipset)
-- `-m 1024M`: 1GB RAM
-- `-smp 2`: 2 CPU cores
-- `-serial file:com1.log`: Redirect COM1 to log file
-- `-drive`: Disk configuration
+- `-machine pc` / `-cpu max`: Generic PC machine with all emulated CPU features
+- `-m 4096M`: 4GB RAM (matches `run.bat`)
+- `-smp 2`: 2 CPU cores for SMP testing
+- `-serial file:...`: Redirect COM1-COM3 to log files
+- `-audiodev` / `-device ac97`: AC'97 audio
+- `-netdev` / `-device e1000`: User-mode networking
+- `-device ahci`: AHCI storage with three drives
 - `-boot d`: Boot from CD-ROM
 
 ## Testing Features
@@ -51,16 +66,16 @@ qemu-system-x86_64 \
 
 ### File System
 ```
-# dir /
+# ls /
 # cat /ModuOS/System64/mdsys.sqr
-# dir $/mnt/vDrive0/
-# dir $/dev
+# ls $/mnt/vDrive0/
+# ls $/dev
 ```
 
 ### Process Management
 ```
-# process_list
-# exec /Apps/sh.sqr
+# proc
+# kill <pid>
 ```
 
 ### System Information
@@ -83,21 +98,25 @@ Additional system logs:
 - Interrupt handling
 - Error messages
 
+### COM3 (com3.log)
+Additional serial output from services and userland diagnostics.
+
 ## Common Test Scenarios
 
 ### Test 1: Boot Sequence
 1. Launch QEMU
 2. Verify GRUB appears
 3. Select ModuOS
-4. Wait for shell prompt
+4. Wait for the `getty` login prompt
+5. Log in and confirm the Zenith 5.1 prompt
 
-**Expected**: Shell prompt appears (e.g. `# user@pc />`).
+**Expected**: Login prompt appears, then a prompt such as `user@host [/]>`.
 
 ### Test 2: File Operations
 ```
-# dir /
-# cat /ModuOS/System64/pcname.txt
-# dir $/mnt/vDrive0/
+# ls /
+# cat /ModuOS/System64/system.cfg
+# ls $/mnt/vDrive0/
 ```
 
 **Expected**: Files listed, content displayed
@@ -106,16 +125,18 @@ Additional system logs:
 ```
 # zsfetch
 # memtest
+# proc
 ```
 
 **Expected**: Programs run without errors
 
-### Test 4: Games
+### Test 4: Graphical Environment
 ```
-# game
+# mdw
 ```
 
-**Expected**: Game menu appears
+**Expected**: MDW starts and presents a desktop/window session. A game such as `raygfx` can be
+started from the shell or from the desktop.
 
 ## Debugging
 

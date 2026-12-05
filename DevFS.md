@@ -27,29 +27,36 @@ $/dev/input/kbd0        ← DevFS node (keyboard)
 /ModuOS/System64/sh.sqr ← Real filesystem path (ISO9660)
 ```
 
-When userland calls `open("$/dev/audio/pcm0", ...)`, the kernel routes it through the DevFS subsystem — not through the disk filesystem.
+When userland calls `open("$/dev/audio/aud0", ...)`, the kernel routes it through the DevFS subsystem — not through the disk filesystem.
 
 ### Nodes and directories
 
 DevFS supports a **tree structure** with directories and leaf nodes:
 
 ```
-$/dev/
-  audio/
-    pcm0          ← audio device
-  graphics/
-    video0        ← framebuffer
-  input/
-    kbd0          ← keyboard event stream
-    event0        ← raw input event stream
-  md64api/
-    pcname        ← computer name (read-only text)
-    ram/
-      total       ← total RAM in MB
-      available   ← available RAM in MB
-    cpu/
-      model       ← CPU model string
-      cores       ← core count
+$/
+  dev/
+    input/
+      kbd0          ← keyboard line input
+      event0        ← raw input event stream
+    serial/
+      com1 .. com4  ← serial ports
+    tty, tty0..tty3 ← kernel TTY / virtual consoles
+    mvc/
+      mvi0          ← MVC3 graphics device (mvc3.sqrm)
+    audio/
+      aud0          ← audio manager PCM (audmgr.sqrm)
+    rtc             ← real-time clock
+    power           ← power control
+    md64api/
+      cmdline       ← kernel command line
+      bootloader    ← bootloader name
+      ram/
+        lower       ← low memory
+        upper       ← high memory
+      sysinfo       ← full sysinfo struct
+      urandom       ← random bytes
+    vDrive0-<model> ← per-drive information
 ```
 
 ### Owners
@@ -70,27 +77,20 @@ Every registered node has an **owner** that controls who can overwrite it:
 |---|---|---|
 | `$/dev/input/kbd0` | Keyboard — reads return `Event` structs | R |
 | `$/dev/input/event0` | Raw input event stream | R |
-| `$/dev/graphics/video0` | Framebuffer info (`md64api_grp_video_info_t`) | R |
-| `$/dev/audio/pcm0` | PCM audio output | W |
-| `$/dev/md64api/pcname` | Computer name | R |
-| `$/dev/md64api/osname` | OS name | R |
-| `$/dev/md64api/version` | OS version string | R |
-| `$/dev/md64api/kernelversion` | Kernel version string | R |
-| `$/dev/md64api/arch` | CPU architecture | R |
-| `$/dev/md64api/vm` | `"1"` if VM, `"0"` if physical | R |
-| `$/dev/md64api/vmvendor` | Hypervisor vendor name | R |
-| `$/dev/md64api/datetime` | Current date/time as `YYYY-MM-DD HH:MM:SS` | R |
+| `$/dev/serial/com1` .. `com4` | Serial ports | RW |
+| `$/dev/tty` | Kernel TTY (current console) | RW |
+| `$/dev/tty0` .. `tty3` | Virtual consoles | RW |
+| `$/dev/mvc/mvi0` | MVC3 graphics device (via `mvc3.sqrm`) | RW |
+| `$/dev/audio/aud0` | Audio manager PCM (via `audmgr.sqrm`) | RW |
+| `$/dev/rtc` | Real-time clock | R |
+| `$/dev/power` | Power control | W |
+| `$/dev/md64api/cmdline` | Kernel command line | R |
+| `$/dev/md64api/bootloader` | Bootloader name | R |
+| `$/dev/md64api/ram/lower` | Low memory (KB, ASCII decimal) | R |
+| `$/dev/md64api/ram/upper` | High memory (KB, ASCII decimal) | R |
 | `$/dev/md64api/sysinfo` | Full `md64api_sysinfo_data_u` binary struct | R |
-| `$/dev/md64api/ram/total` | Total RAM in MB (ASCII decimal) | R |
-| `$/dev/md64api/ram/available` | Available RAM in MB (ASCII decimal) | R |
-| `$/dev/md64api/cpu/vendor` | CPU vendor string | R |
-| `$/dev/md64api/cpu/model` | CPU model name | R |
-| `$/dev/md64api/cpu/cores` | Physical core count | R |
-| `$/dev/md64api/cpu/threads` | Logical thread count | R |
-| `$/dev/md64api/cpu/mhz` | Base clock in MHz | R |
-| `$/dev/md64api/gpu/name` | GPU model name | R |
-| `$/dev/md64api/gpu/driver` | Active GPU driver module | R |
-| `$/dev/md64api/gpu/vram` | VRAM in MB | R |
+| `$/dev/md64api/urandom` | Random bytes | R |
+| `$/dev/vDriveN-<model>` | Per-drive information (e.g. `vDrive0-AHCI`) | R |
 
 ---
 
@@ -278,15 +278,15 @@ Userland uses standard POSIX file calls — no special API needed.
 ```c
 #include "libc.h"  // ModuOS userland libc
 
-// Read the computer name
-int fd = open("$/dev/md64api/pcname", 0, 0);
+// Read the kernel command line
+int fd = open("$/dev/md64api/cmdline", 0, 0);
 if (fd < 0) { /* node not found */ }
 
-char name[128] = {0};
-int n = read(fd, name, sizeof(name) - 1);
+char cmdline[256] = {0};
+int n = read(fd, cmdline, sizeof(cmdline) - 1);
 close(fd);
 
-// name now contains e.g. "DevmanPC"
+// cmdline now contains e.g. "root=/dev/vDrive0 quiet"
 ```
 
 ### Reading the binary sysinfo struct
@@ -307,17 +307,32 @@ printf("CPU: %s\n", info.cpu_model);
 ### Writing to a writable node
 
 ```c
-int fd = open("$/dev/audio/pcm0", 0, 0);
+int fd = open("$/dev/audio/aud0", 0, 0);
 write(fd, audio_samples, sample_count * 2);
+close(fd);
+```
+
+### Reading from an MVC graphics device
+
+```c
+// Read a frame from the MVC3 display
+int fd = open("$/dev/mvc/mvi0", 0, 0);
+uint32_t framebuffer[1920 * 1080];
+read(fd, framebuffer, sizeof(framebuffer));
 close(fd);
 ```
 
 ### Listing a DevFS directory
 
-DevFS directories support `opendir`/`readdir` in the same way as real filesystem directories. The path must end without a trailing slash:
+DevFS directories support `opendir`/`readdir` in the same way as real filesystem directories:
 
 ```c
-// Not yet implemented in userland libc — use known paths directly.
+DIR *d = opendir("$/dev");
+struct dirent *entry;
+while ((entry = readdir(d)) != NULL) {
+    printf("%s\n", entry->d_name);
+}
+closedir(d);
 ```
 
 ---

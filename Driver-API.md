@@ -50,7 +50,8 @@ if (!api || api->abi_version != SQRM_ABI_VERSION) return -1;
 Common module types:
 
 - `SQRM_TYPE_FS` – filesystem drivers (example: `modules/ext2_sqrm.c`)
-- `SQRM_TYPE_AUDIO` – audio drivers (example: `modules/ac97_audio_sqrm.c`)
+- `SQRM_TYPE_DRIVE` – storage controller / block-device drivers
+- `SQRM_TYPE_AUDIO` – audio drivers (example: `modules/intel_hda_sqrm.c`)
 - `SQRM_TYPE_USB` – USB drivers (core, controllers, classes)
 - `SQRM_TYPE_GPU` – framebuffer GPU/display drivers (examples: QXL, VMSVGA, MD VGA Compatible Display Driver)
 - `SQRM_TYPE_NET` – network/NIC drivers (skeleton template: `sdk/template_net_skeleton/`)
@@ -184,16 +185,19 @@ int mydriver_init(void) {
 ### Register IRQ Handler
 
 ```c
-void irq_register_handler(int irq, irq_handler_t handler);
+int irq_install_handler(int irq, irq_handler_t handler);
 
-void my_irq_handler(registers_t *regs) {
-    // Handle interrupt
-    // ...
+void my_irq_handler(void) {
+    /* Handle interrupt; do not send an EOI. */
 }
 
-// In driver init:
-irq_register_handler(IRQ_NUM, my_irq_handler);
+/* In driver init: */
+irq_install_handler(IRQ_NUM, my_irq_handler);
 ```
+
+`irq_handler_t` is `void (*)(void)`. `irq_dispatch()` sends the EOI for whichever
+controller delivered the interrupt. On APIC systems `irq_enable_apic_backend()` reroutes
+already-installed handlers.
 
 ## I/O Operations
 

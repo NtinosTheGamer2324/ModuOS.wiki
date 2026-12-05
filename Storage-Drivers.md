@@ -6,7 +6,7 @@ ModuOS supports multiple storage interfaces through a layered driver architectur
 
 ```
 ┌─────────────────────────────────────────┐
-│      File Systems (FAT32/ISO9660)       │
+│  File Systems (MDFS/FAT32/FAT16/ISO/ext2)│
 └────────────────┬────────────────────────┘
                  │
 ┌────────────────▼────────────────────────┐
@@ -38,34 +38,69 @@ Provides a **unified interface** for all storage devices regardless of underlyin
 ### vDrive Structure
 
 ```c
-#define VDRIVE_MAX_DRIVES 8
-#define VDRIVE_MAX_PARTITIONS 4
+#define VDRIVE_MAX_DRIVES 160
+
+typedef enum {
+    VDRIVE_TYPE_NONE = 0,
+    VDRIVE_TYPE_ATA_HDD = 1,
+    VDRIVE_TYPE_ATA_ATAPI = 2,
+    VDRIVE_TYPE_SATA_HDD = 3,
+    VDRIVE_TYPE_SATA_SSD = 4,
+    VDRIVE_TYPE_SATA_OPTICAL = 5,
+    VDRIVE_TYPE_UNKNOWN = 6
+} vdrive_type_t;
+
+typedef enum {
+    VDRIVE_BACKEND_NONE = 0,
+    VDRIVE_BACKEND_ATA = 1,
+    VDRIVE_BACKEND_SATA = 2,
+    VDRIVE_BACKEND_SQRM = 3
+} vdrive_backend_t;
 
 typedef struct {
-    uint8_t initialized;
-    uint8_t type;              // 0=None, 1=ATA, 2=AHCI
-    uint8_t exists;
-    uint8_t controller_index;  // Index in ATA/AHCI driver
+    uint8_t present;
+    uint8_t vdrive_id;
+
+    vdrive_type_t type;
+    vdrive_backend_t backend;
+    vdrive_status_t status;
+
+    uint32_t backend_id;      /* ATA index, SATA port, or blockdev handle */
+
     char model[41];
-    uint64_t size_sectors;
-    
-    // Partition table
-    struct {
-        uint8_t exists;
-        uint8_t type;          // Partition type (0x0B=FAT32, etc.)
-        uint32_t start_lba;
-        uint32_t size_sectors;
-    } partitions[VDRIVE_MAX_PARTITIONS];
+    char serial[21];
+
+    uint64_t total_sectors;
+    uint32_t sector_size;
+    uint64_t capacity_mb;
+    uint64_t capacity_gb;
+
+    uint8_t supports_lba48;
+    uint8_t supports_dma;
+    uint8_t read_only;
+
+    uint64_t reads;
+    uint64_t writes;
+    uint64_t errors;
 } vdrive_t;
 ```
 
 ### API
 
 ```c
-int vdrive_init(void);
-int vdrive_get_count(void);
-int vdrive_read_sector(int vdrive_id, uint32_t lba, void* buffer);
-int vdrive_write_sector(int vdrive_id, uint32_t lba, const void* buffer);
+int  vdrive_init(void);
+int  vdrive_rescan(void);
+int  vdrive_get_count(void);
+vdrive_t *vdrive_get(uint8_t vdrive_id);
+int  vdrive_is_ready(uint8_t vdrive_id);
+
+int  vdrive_read(uint8_t vdrive_id, uint64_t lba, uint32_t count, void *buffer);
+int  vdrive_write(uint8_t vdrive_id, uint64_t lba, uint32_t count, const void *buffer);
+int  vdrive_read_sector(uint8_t vdrive_id, uint64_t lba, void *buffer);
+int  vdrive_write_sector(uint8_t vdrive_id, uint64_t lba, const void *buffer);
+
+int  vdrive_register_sqrm_drive(blockdev_handle_t handle,
+                                const blockdev_info_t *info);
 ```
 
 ## ATA/ATAPI Driver
@@ -271,7 +306,7 @@ int ahci_read_sectors(int port, uint64_t lba, uint32_t count, void* buffer) {
 
 ## Partition Detection
 
-**File**: `src/drivers/Drive/vDrive.c`
+**Files**: `src/fs/fs.c` (MBR parsing), `src/drivers/Drive/vDrive.c` (per-drive view)
 
 ### MBR Partition Table
 
@@ -296,28 +331,15 @@ typedef struct {
 ### Partition Scanning
 
 ```c
-void vdrive_scan_partitions(int vdrive_id) {
-    uint8_t mbr[512];
-    vdrive_read_sector(vdrive_id, 0, mbr);
-    
-    // Check MBR signature
-    if (mbr[510] != 0x55 || mbr[511] != 0xAA) {
-        return;  // Invalid MBR
-    }
-    
-    mbr_partition_t *partitions = (mbr_partition_t*)&mbr[446];
-    
-    for (int i = 0; i < 4; i++) {
-        if (partitions[i].type != 0) {
-            // Valid partition
-            vdrive[vdrive_id].partitions[i].exists = 1;
-            vdrive[vdrive_id].partitions[i].type = partitions[i].type;
-            vdrive[vdrive_id].partitions[i].start_lba = partitions[i].start_lba;
-            vdrive[vdrive_id].partitions[i].size_sectors = partitions[i].size_sectors;
-        }
-    }
-}
+int fs_mbr_get_partition(int vdrive_id, int part_no,
+                         uint32_t *out_start_lba,
+                         uint32_t *out_sectors,
+                         uint8_t *out_type);
 ```
+
+The boot path calls this for partitions 1-4, mounts each candidate, and checks for
+`/ModuOS/System64/mdsys.sqr`. If no partition matches, it falls back to mounting the whole
+disk.
 
 ## Driver Performance
 
@@ -331,7 +353,8 @@ void vdrive_scan_partitions(int vdrive_id) {
 **DMA (Direct Memory Access)**:
 - Controller transfers data directly to RAM
 - CPU-free, higher performance
-- Planned for future AHCI implementation
+- Implemented by the AHCI driver: each command builds a PRDT (up to 128 entries) over
+  the caller's physical pages
 
 ### Typical Performance
 
