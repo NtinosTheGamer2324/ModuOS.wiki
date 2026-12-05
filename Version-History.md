@@ -1,8 +1,8 @@
 # Version History
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v0.6.8-007ec6?style=for-the-badge" alt="Latest Release">
-  <img src="https://img.shields.io/badge/Build-69-brightgreen?style=for-the-badge" alt="Current Build">
+  <img src="https://img.shields.io/badge/Release-v0.6.9-007ec6?style=for-the-badge" alt="Latest Release">
+  <img src="https://img.shields.io/badge/Build-164-brightgreen?style=for-the-badge" alt="Current Build">
   <img src="https://img.shields.io/badge/Architecture-AMD64-blueviolet?style=for-the-badge" alt="Architecture">
   <img src="https://img.shields.io/badge/Status-Active%20Development-orange?style=for-the-badge" alt="Status">
 </p>
@@ -15,7 +15,8 @@ A chronological record of every ModuOS release, tracking architectural evolution
 
 | Era | Release | Codename | Build | Major Focus |
 | :--- | :--- | :--- | :--- | :--- |
-| **Current** | **ModuOS 0.6.8** | *bruh* | `build 69` | Account services, SSH, expanded networking, process and shared-memory updates |
+| **Current** | **ModuOS 0.6.9** | *bruh2.0* | `build 164` | SMP and threads, modular filesystems, USB/network drivers, desktop and system utilities |
+| | ModuOS 0.6.8 | *bruh* | `build 69` | Account services, SSH, expanded networking, process and shared-memory updates |
 | | ModuOS 0.6.7 | *Teletype* | `build 41` | Kernel TTYs and PTYs, multi-console login, windowed apps, system and packaging updates |
 | **0.6.x** | ModuOS 0.6.6 | *Hello And Goodbye* | `build 32` | Dynamic linking, networking libraries, MDW, GUI applications, system cleanup |
 | **0.6.x** | ModuOS 0.6.5 | *The Awakening of the Squirrel* | `build 93` | Full TCP/IP, MDW Window Manager, AC97 Audio, SQRM DRIVE, UMCS |
@@ -39,6 +40,25 @@ A chronological record of every ModuOS release, tracking architectural evolution
 ---
 
 ## ModuOS 0.6.x Era
+
+### ModuOS 0.6.9 · *bruh2.0* `build 164`
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Release-0.6.9-007ec6?style=flat-square" alt="Version 0.6.9">
+  <img src="https://img.shields.io/badge/Build-164-brightgreen?style=flat-square" alt="Build 164">
+  <img src="https://img.shields.io/badge/Subsystems-SMP%20%7C%20Filesystems%20%7C%20USB%20%7C%20Userland-informational?style=flat-square" alt="Subsystems">
+</p>
+
+> ModuOS 0.6.9, “bruh2.0,” expands SMP and threaded process support, modularizes core filesystems, broadens USB and network driver support, and refreshes the desktop and system image.
+
+| Subsystem | Changes and Additions |
+| :--- | :--- |
+| **SMP & Process Management** | Added MADT-based CPU discovery and application-processor startup support. Expanded per-CPU scheduling, thread support, synchronization, and related process, syscall, and fault-handling paths. |
+| **Filesystems & Storage** | Moved FAT32, ISO9660, and MDFS implementations into SQRM modules, added ext2 module support and filesystem-formatting utilities, and updated the VFS, virtual-drive, ATA, and SATA paths. |
+| **USB & Networking** | Expanded EHCI, OHCI, and UHCI module support and host-controller APIs. Added the RTL8168 network driver and its firmware. |
+| **Audio & System Services** | Updated AC'97 and Intel HDA modules, added userland audio services, and introduced COM-device and power-management interfaces. |
+| **Desktop & Userland** | Added GUI toolkit and configuration libraries, thread support in libc, and new utilities and applications for system management, networking, media, graphics, and setup. |
+| **Build & System Image** | Updated UEFI ISO generation and refreshed bundled applications, modules, startup configuration, and system packages for build 164. |
 
 ### ModuOS 0.6.8 · *bruh* `build 69`
 
